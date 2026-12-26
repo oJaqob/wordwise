@@ -87,11 +87,11 @@ export function checkStyle(paras: Para[]): Issue[] {
   return issues;
 }
 
-/** Repeated spaces and spaces in the wrong place. */
+/** Repeated spaces and spaces in the wrong place. Tabs are layout (a footer's left, centre and right), so they are left alone. */
 export function checkSpaces(paras: Para[]): Issue[] {
-  const doubles = find(paras, /(?<=\S)[ \t]{2,}(?=\S)/g).map((h) => h.occ);
+  const doubles = find(paras, /(?<=\S) {2,}(?=\S)/g).map((h) => h.occ);
   const before = find(paras, /(?<=\p{L}) +(?=[,;:.!?])/gu).map((h) => h.occ);
-  const trailing = find(paras, /[ \t]+$/g).map((h) => h.occ);
+  const trailing = find(paras, / +$/g).map((h) => h.occ);
   const make = (key: string, title: string, occs: typeof doubles, to: string) =>
     occs.length
       ? [{ key: `spaces:${key}`, check: "spaces" as const, title, maybe: false, occurrences: occs, options: [{ label: to ? "Use one space" : "Remove", count: 0, replacements: occs.map((at) => ({ at, with: to })) }] }]

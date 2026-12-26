@@ -322,6 +322,15 @@ describe("table and figure titles", () => {
   });
 });
 
+describe("spaces", () => {
+  it("leaves tabs alone, as in a footer laid out with tab stops", () => {
+    expect(structured("spaces", [{ text: "Confidential\t\tPage 1 of 2", part: { kind: "footer", n: 1 } }])).toEqual([]);
+  });
+  it("flags two spaces between words", () => {
+    expect(structured("spaces", [{ text: "One  two." }]).map((i) => i.key)).toEqual(["spaces:double"]);
+  });
+});
+
 describe("formatting", () => {
   it("flags highlighted text", () => {
     const issues = structured("formatting", [{ text: "Check this later.", runs: [{ start: 6, end: 10, italic: false, sub: false, sup: false, highlight: true }] }]);
