@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0" xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="TaskPaneApp">
   <Id>878fa636-1a59-4bc2-bda0-3572852b2b2c</Id>
-  <Version>1.0.0.0</Version>
+  <Version>1.0.1.0</Version>
   <ProviderName>Jacob Oakley</ProviderName>
   <DefaultLocale>en-GB</DefaultLocale>
   <DisplayName DefaultValue="Wordwise"/>
-  <Description DefaultValue="Finds inconsistent hyphens, capitals and abbreviations, and applies your own wording rules."/>
+  <Description DefaultValue="A free alternative to PerfectIt. Finds grammar slips and inconsistent hyphens, capitals, numbers and abbreviations, and applies your own wording rules. Your text stays on your device."/>
   <IconUrl DefaultValue="__URL__/assets/icon-32.png"/>
   <HighResolutionIconUrl DefaultValue="__URL__/assets/icon-64.png"/>
-  <SupportUrl DefaultValue="__URL__/taskpane.html"/>
+  <SupportUrl DefaultValue="https://github.com/oJaqob/wordwise/issues"/>
   <AppDomains>
     <AppDomain>__URL__</AppDomain>
   </AppDomains>
