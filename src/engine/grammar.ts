@@ -59,7 +59,9 @@ export async function checkGrammar(paras: Para[], linter: Pick<Linter, "lint">, 
     if (hidden.slice(Math.max(0, start - 1), end + 1).includes("1")) continue;
     const at = occurrence(paras, para, start - offset, end - offset);
     if (!at.text.trim()) continue;
-    const fixes = suggestions(lint, at.text);
+    const all = suggestions(lint, at.text);
+    // For a missing space Harper lists every split into two words ("car park", "carp ark"); the first is its best.
+    const fixes = lint.message().includes("missing space between words") ? all.slice(0, 1) : all;
     // Harper reads "overheard" as a bare verb ("over" + "heard") and says it clashes with its pronoun, with no fix to offer.
     if (kind === "Agreement" && !fixes.length && /^overheard$/i.test(at.text)) continue;
     const after = paras[para].text.slice(at.end);

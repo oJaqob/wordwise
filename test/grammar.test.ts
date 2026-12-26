@@ -13,6 +13,12 @@ const paras = (...texts: string[]): Para[] => texts.map((text) => ({ text }));
 const grammar = (list: Para[], keepQuotes = true) => checkGrammar(list, linter, { keepQuotes });
 
 describe("grammar", () => {
+  it("offers only the likeliest split for two words run together", async () => {
+    const [issue] = await grammar(paras("We met in a Tesco carpark that evening."));
+    expect(issue.title).toBe("carpark → car park");
+    expect(issue.options).toHaveLength(1);
+  });
+
   it("leaves 'A&E' and 'ss.' before a number alone", async () => {
     expect(await grammar(paras("We sat in A&E for hours.", "See Harassment Act 1997, ss.1 and 2."))).toEqual([]);
   });
