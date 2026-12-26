@@ -9,4 +9,5 @@ RUN npm test && BASE_URL="$BASE_URL" npm run build
 
 FROM nginx:alpine
 # Don't add X-Frame-Options here: Word on the web shows the panel in a frame.
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
