@@ -31,15 +31,16 @@ function brackets(paras: Para[]): Issue[] {
   const open: Occurrence[] = [];
   paras.forEach((para, p) => {
     const stack: { ch: string; at: number }[] = [];
-    const flag = (at: number) => open.push({ para: p, start: at, end: at + 1, text: para.text[at], nth: [...para.text.slice(0, at)].filter((c) => c === para.text[at]).length });
-    [...para.text].forEach((ch, at) => {
+    const flag = (at: number) => open.push({ para: p, start: at, end: at + 1, text: para.text[at], nth: para.text.slice(0, at).split(para.text[at]).length - 1 });
+    for (let at = 0; at < para.text.length; at++) {
+      const ch = para.text[at];
       if (ch in PAIRS && (ch !== "‘" || !/\p{L}$/u.test(para.text.slice(0, at)))) stack.push({ ch, at });
       else if (Object.values(PAIRS).includes(ch) && ch !== "’") {
         const top = stack[stack.length - 1];
         if (top && PAIRS[top.ch] === ch) stack.pop();
         else flag(at);
       }
-    });
+    }
     stack.filter((s) => s.ch !== "‘").forEach((s) => flag(s.at));
     const straight = [...para.text].reduce<number[]>((a, c, i) => (c === '"' ? [...a, i] : a), []);
     if (straight.length % 2) flag(straight[straight.length - 1]);
@@ -58,6 +59,5 @@ function brackets(paras: Para[]): Issue[] {
   ];
 }
 
-export function checkPunctuation(paras: Para[], config: Pick<CheckConfig, "oxford">): Issue[] {
-  return [...serialComma(paras, config.oxford), ...brackets(paras)];
-}
+export const checkSerialComma = (paras: Para[], config: Pick<CheckConfig, "oxford">) => serialComma(paras, config.oxford);
+export const checkBrackets = brackets;

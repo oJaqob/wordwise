@@ -355,3 +355,34 @@ describe("abbreviation table", () => {
     expect(listAbbreviations([{ text: "The Key Performance Indicator (KPI) rose. KPI." }])).toEqual([{ abbr: "KPI", long: "Key Performance Indicator" }]);
   });
 });
+
+describe("quotations", () => {
+  it("leaves contractions inside quotation marks as the speaker said them", () => {
+    const t = ["She said, “I don’t know.” We do not agree, and we do not accept it."];
+    expect(run("spelling", t).filter((i) => i.key.includes("contraction"))).toEqual([]);
+  });
+  it("leaves quoted spellings alone and doesn't count them towards the document's form", () => {
+    const t = ["He wrote: ‘We’ve organized everything.’ The council organised it.", "The authors’ view was that the e-mail was fine."];
+    expect(titles(run("spelling", t)).join()).not.toMatch(/organi[sz]e/);
+  });
+  it("still finds the same word outside a quotation, and points at the right one in Word", () => {
+    const t = ["They said “send an e-mail” so I sent an e-mail. Emails are quicker."];
+    const [issue] = run("hyphenation", t);
+    expect(issue.occurrences.map((o) => [o.text, o.nth])).toEqual([["e-mail", 1], ["Emails", 0]]);
+  });
+  it("treats a paragraph in the Quote style as quoted throughout", () => {
+    const issues = check([{ text: "Send an e-mail.", quote: true }, { text: "Send an email." }], { enabled: { hyphenation: true }, rules: [] });
+    expect(issues).toEqual([]);
+  });
+  it("checks quotations too when that setting is off", () => {
+    const t = ["They said “send an e-mail” so I sent an email."];
+    expect(check(t.map((text) => ({ text })), { enabled: { hyphenation: true }, rules: [], keepQuotes: false })).toHaveLength(1);
+  });
+});
+
+describe("number references", () => {
+  it("doesn't count section and subsection numbers as numbers to spell out", () => {
+    const t = ["Under s.1(4) and ss.1 and 2 of the Act, and section 3, three people applied."];
+    expect(run("spelling", t)).toEqual([]);
+  });
+});

@@ -43,6 +43,16 @@ const CONTRACTIONS: [string, string][] = [
 
 const NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 
+/** Words that number what follows them: section 2, s.1(4), ss.1 and 2, page 3, Article 8. */
+const REFERENCE =
+  /(?:^|[^\p{L}])(?:ss?|pp?|paras?|arts?|regs?|cl|chs?|figs?|nos?|r|rr|sch|pt|vol|v|ch|section|sections|paragraph|paragraphs|clause|clauses|article|articles|chapter|chapters|page|pages|figure|figures|table|tables|rule|rules|regulation|regulations|schedule|schedules|part|parts|step|steps|item|items|appendix|annex|version|level|stage|phase|grade|year|volume|question|questions|box|note|notes)\.?\s*(?:\d+[\p{L}]?(?:\(\w+\))*\s*(?:,|and|or|to|&|–|-)\s*)*\(?$/iu;
+
+/** Whether the digit at `at` labels something (section 2) or sits in a reference (s.1(4)), rather than counting. */
+function isReference(text: string, at: number): boolean {
+  const before = text.slice(Math.max(0, at - 40), at);
+  return REFERENCE.test(before) || /[\p{L}\p{N}]\($/u.test(before);
+}
+
 const word = (w: string) => `(?<![\\p{L}\\p{N}’'-])${w}(?![\\p{L}\\p{N}’-])`;
 
 /** Consistency between two spellings, or among a few. `key` names each pair for the issue. */
@@ -104,7 +114,9 @@ function endings(paras: Para[]): Issue[] {
 function numbers(paras: Para[]): Issue[] {
   const words = find(paras, new RegExp(word(`(?:${NUMBER_WORDS.slice(2).join("|")})`), "giu")).map((h) => h.occ);
   // Digits on their own, not part of a figure, a unit, a date or a reference.
-  const digits = find(paras, /(?<![\p{L}\p{N}.,/:%$£€#-])(?:[2-9]|10)(?![\p{L}\p{N}%/:-]|[.,]\d)/gu).map((h) => h.occ);
+  const digits = find(paras, /(?<![\p{L}\p{N}.,/:%$£€#-])(?:[2-9]|10)(?![\p{L}\p{N}%/:-]|[.,]\d)/gu)
+    .filter((h) => !isReference(paras[h.occ.para].text, h.occ.start))
+    .map((h) => h.occ);
   if (!words.length || !digits.length) return [];
   return [
     {

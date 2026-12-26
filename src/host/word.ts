@@ -18,6 +18,9 @@ export function visibleText(text: string): string {
 }
 
 /** Some Word builds wrap a title in angle brackets; the page doesn't show them. */
+const CONTENTS = /^(toc|table ?of ?(contents|figures|authorities)|toa ?heading|index ?\d)/i;
+/** Block quotations are someone else's words, so they are left as written. */
+const QUOTE = /^(intense ?)?quot(e|ation)$|^block ?(quote|quotation|text)$/i;
 const shown = (text: string, heading: boolean) => (heading ? text.replace(/^(\s*)<([^<>]*)>(\s*)$/, "$1$2$3") : text);
 
 /** Places each word's formatting in the paragraph text, joining neighbours that share it. */
@@ -65,7 +68,7 @@ export class WordHost implements DocumentHost {
   async read(): Promise<Para[]> {
     return Word.run(async (context) => {
       const paragraphs = context.document.body.paragraphs;
-      paragraphs.load("items/styleBuiltIn,items/isListItem,items/tableNestingLevel");
+      paragraphs.load("items/style,items/styleBuiltIn,items/isListItem,items/tableNestingLevel");
       await context.sync();
       const items = paragraphs.items;
       // "Current" leaves out text that is already deleted as a tracked change.
@@ -99,12 +102,16 @@ export class WordHost implements DocumentHost {
         // A subtitle is a line of prose, so it is not held to a capitalisation style.
         const heading = /^(heading|title)/i.test(style);
         const level = /^heading(\d)/i.exec(style)?.[1];
+        // Contents, figure lists, authorities and indexes repeat text from elsewhere, so keep
+        // their place but check nothing in them. Custom styles only show up by name.
+        const contents = CONTENTS.test(style) || CONTENTS.test(p.style);
         const para: Para = {
-          // Contents entries repeat the headings, so keep their place but check nothing in them.
-          text: /^toc/i.test(style) ? "" : shown(visibleText(texts[i].value), heading),
+          text: contents ? "" : shown(visibleText(texts[i].value), heading),
           heading,
           ...(heading && { level: level ? Number(level) : 0 }),
           ...(/^caption$/i.test(style) && { caption: true }),
+          ...(contents && { contents: true }),
+          ...((QUOTE.test(style) || QUOTE.test(p.style)) && { quote: true }),
         };
         const list = lists[i];
         if (list && !list.isNullObject) para.list = { numbered: /[\p{L}\p{N}]/u.test(list.listString), level: list.level };

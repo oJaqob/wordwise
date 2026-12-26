@@ -40,7 +40,15 @@ export interface Para {
   caption?: boolean;
   pictures?: number;
   runs?: Run[];
+  /** Styled as a quotation, so its wording is left as written. */
+  quote?: boolean;
+  /** An entry in a table of contents, figures or authorities. Its text is blank: it repeats headings and captions. */
+  contents?: boolean;
+  /** Where it is when not in the main text, such as a footnote. Counted from 1. */
+  part?: { kind: PartKind; n: number };
 }
+
+export type PartKind = "header" | "footer" | "footnote" | "endnote" | "comment" | "textbox";
 
 export interface Occurrence {
   para: number;
@@ -93,4 +101,6 @@ export interface CheckConfig {
   rules: Rule[];
   /** Serial comma: always, never, or (unset) whichever the document mostly uses. */
   oxford?: "always" | "never";
+  /** Leave the wording inside quotation marks as written. On unless set to false. */
+  keepQuotes?: boolean;
 }
