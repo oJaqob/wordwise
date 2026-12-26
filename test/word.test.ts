@@ -11,6 +11,7 @@ function fakeWord(paragraphs: Run[][]) {
   const doc = { mode: "Off", selected: "", modes: [] as string[] };
   const live = (runs: Run[]) => runs.filter((r) => !r.deleted).map((r) => r.text).join("");
   const items = paragraphs.map((runs) => ({
+    getRange: () => ({ select: () => (doc.selected = "paragraph") }),
     styleBuiltIn: "Normal",
     isListItem: false,
     tableNestingLevel: 0,
@@ -131,4 +132,12 @@ it("treats a subtitle as prose and drops angle brackets Word wraps round a title
   const [title, subtitle] = await new WordHost().read();
   expect([title.text, title.heading]).toEqual(["The Cost of Staying", true]);
   expect(subtitle.heading).toBe(false);
+});
+
+it("falls back to the paragraph when text can't be found exactly", async () => {
+  const word = fakeWord([[{ text: "/" }]]);
+  const host = new WordHost();
+  await host.read();
+  await host.select({ para: 0, start: 0, end: 1, text: "\u0001", nth: 0 });
+  expect(word.doc.selected).toBe("paragraph");
 });

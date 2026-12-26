@@ -138,7 +138,7 @@ export class WordHost implements DocumentHost {
 
   async select(at: Occurrence): Promise<void> {
     await Word.run(async (context) => {
-      const [range] = await this.locate(context, [at]);
+      const [range] = await this.locate(context, [at], true);
       range.select();
       await context.sync();
     });
@@ -163,7 +163,8 @@ export class WordHost implements DocumentHost {
     });
   }
 
-  private async locate(context: Word.RequestContext, wanted: Occurrence[]): Promise<Word.Range[]> {
+  /** With `nearest`, text Word can't find exactly (an object in the paragraph, say) falls back to its paragraph. */
+  private async locate(context: Word.RequestContext, wanted: Occurrence[], nearest = false): Promise<Word.Range[]> {
     const paragraphs = context.document.body.paragraphs;
     paragraphs.load("items/styleBuiltIn");
     await context.sync();
@@ -195,7 +196,10 @@ export class WordHost implements DocumentHost {
       const matches = splitEnds(w.text).map((part, e) => searches.get(key)!.ends[e].items.filter((_, i) => live.get(key)![e][i].value === part));
       const first = matches[0][w.nth];
       const last = matches[matches.length - 1][w.nth];
-      if (!first || !last) throw new StaleError();
+      if (!first || !last) {
+        if (nearest) return paragraphs.items[w.para].getRange("Content");
+        throw new StaleError();
+      }
       return first === last ? first : first.expandTo(last);
     });
   }
