@@ -53,6 +53,11 @@
         <label><input type="checkbox" data-check="spelling" /> Spelling</label>
         <label><input type="checkbox" data-check="style" /> Style</label>
         <label><input type="checkbox" data-check="punctuation" /> Punctuation</label>
+        <label><input type="checkbox" data-check="headings" /> Headings</label>
+        <label><input type="checkbox" data-check="lists" /> Lists</label>
+        <label><input type="checkbox" data-check="tables" /> Tables</label>
+        <label><input type="checkbox" data-check="captions" /> Table and figure titles</label>
+        <label><input type="checkbox" data-check="formatting" /> Formatting</label>
         <label><input type="checkbox" data-check="draft" /> Left in the text</label>
         <label><input type="checkbox" data-check="spaces" /> Spaces</label>
         <label><input type="checkbox" data-check="rules" /> Your rules</label>
@@ -74,6 +79,16 @@
       <section>
         <h2>Changes</h2>
         <label><input type="checkbox" id="track" /> Make fixes as tracked changes</label>
+      </section>
+
+      <section>
+        <h2>Reports</h2>
+        <p class="hint">Added to the document at your cursor.</p>
+        <div class="row">
+          <button type="button" id="insert-abbreviations">Table of abbreviations</button>
+          <button type="button" id="insert-log">List of changes</button>
+        </div>
+        <p class="hint" id="log-count"></p>
       </section>
 
       <section>
@@ -136,6 +151,7 @@
             <input type="text" id="rule-replace" placeholder="Leave empty to only flag it" autocomplete="off" />
           </label>
           <label class="check"><input type="checkbox" id="rule-case" /> Match capital letters exactly</label>
+          <label class="check"><input type="checkbox" id="rule-similar" /> Also flag near misspellings of the preferred text</label>
           <label class="check"><input type="checkbox" id="rule-wild" /> Use wildcards (* for any letters, ? for one)</label>
           <p class="error" id="rule-error" role="alert" hidden>Enter the word or phrase to replace.</p>
           <div class="row" id="rule-actions">

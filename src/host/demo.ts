@@ -10,6 +10,9 @@ export class DemoHost implements DocumentHost {
   async signature() {
     return this.paras.map((p) => p.text).join("\n");
   }
+  async insertTable(rows: string[][]) {
+    this.paras.push({ text: rows.map((r) => r.join("\t")).join("\n") });
+  }
   async select(at: Occurrence) {
     console.info("Select", at);
   }

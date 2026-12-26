@@ -1,4 +1,4 @@
-import type { Occurrence, Para, Replacement } from "../engine";
+import type { Occurrence, Para, Replacement, Run } from "../engine";
 import { StaleError, type DocumentHost } from "./types";
 
 /** `^` starts a special code in Word's search, so a literal one has to be doubled. */
@@ -17,6 +17,29 @@ export function visibleText(text: string): string {
   return out.replace(/[\u0013\u0014\u0015]/g, "");
 }
 
+/** Places each word's formatting in the paragraph text, joining neighbours that share it. */
+function runsOf(raw: string, words: Word.Range[]): Run[] | undefined {
+  const runs: Run[] = [];
+  let at = 0;
+  for (const word of words) {
+    const start = raw.indexOf(word.text, at);
+    if (start < 0 || !word.text) return undefined;
+    at = start + word.text.length;
+    const run: Run = {
+      start,
+      end: at,
+      italic: word.font.italic === true,
+      sub: word.font.subscript === true,
+      sup: word.font.superscript === true,
+      highlight: word.font.highlightColor !== null,
+    };
+    const prev = runs[runs.length - 1];
+    if (prev && prev.italic === run.italic && prev.sub === run.sub && prev.sup === run.sup && prev.highlight === run.highlight && /^\s*$/.test(raw.slice(prev.end, start))) prev.end = at;
+    else runs.push(run);
+  }
+  return runs.filter((r) => r.italic || r.sub || r.sup || r.highlight);
+}
+
 export class WordHost implements DocumentHost {
   private scanned: string[] = [];
 
@@ -32,18 +55,71 @@ export class WordHost implements DocumentHost {
   async read(): Promise<Para[]> {
     return Word.run(async (context) => {
       const paragraphs = context.document.body.paragraphs;
-      paragraphs.load("items/styleBuiltIn");
+      paragraphs.load("items/styleBuiltIn,items/isListItem,items/tableNestingLevel");
       await context.sync();
+      const items = paragraphs.items;
       // "Current" leaves out text that is already deleted as a tracked change.
-      const texts = paragraphs.items.map((p) => p.getReviewedText("Current"));
+      const texts = items.map((p) => p.getReviewedText("Current"));
+      const lists = items.map((p) => (p.isListItem ? p.listItemOrNullObject : null));
+      const cells = items.map((p) => (p.tableNestingLevel > 0 ? p.parentTableCellOrNullObject : null));
+      const pictures = items.map((p) => p.inlinePictures);
+      const fonts = items.map((p) => p.font);
+      lists.forEach((l) => l?.load("level,listString"));
+      cells.forEach((c) => c?.load("rowIndex,cellIndex"));
+      pictures.forEach((c) => c.load("items"));
+      fonts.forEach((f) => f.load("italic,subscript,superscript,highlightColor"));
+      await context.sync();
+
+      // Words in paragraphs that are not plain, so italics, highlights and sub/superscripts can be placed.
+      const mixed = items.flatMap((_, i) => {
+        const f = fonts[i];
+        const raw = texts[i].value;
+        const odd = f.italic !== false || f.subscript !== false || f.superscript !== false || f.highlightColor !== null;
+        return odd && raw.trim() && visibleText(raw) === raw ? [i] : [];
+      });
+      const ranges = new Map(mixed.map((i) => [i, items[i].getTextRanges([" "], true)]));
+      ranges.forEach((r) => r.load("items/text,items/font/italic,items/font/subscript,items/font/superscript,items/font/highlightColor"));
       await context.sync();
 
       this.scanned = texts.map((t) => t.value);
-      return paragraphs.items.map((p, i) => {
+      let table = -1;
+      let last = { row: Infinity, col: Infinity };
+      return items.map((p, i) => {
         const style = String(p.styleBuiltIn);
-        // Contents entries repeat the headings, so keep their place but check nothing in them.
-        return { text: /^toc/i.test(style) ? "" : visibleText(texts[i].value), heading: /^(heading|title|subtitle)/i.test(style) };
+        const heading = /^(heading|title|subtitle)/i.test(style);
+        const level = /^heading(\d)/i.exec(style)?.[1];
+        const para: Para = {
+          // Contents entries repeat the headings, so keep their place but check nothing in them.
+          text: /^toc/i.test(style) ? "" : visibleText(texts[i].value),
+          heading,
+          ...(heading && { level: level ? Number(level) : 0 }),
+          ...(/^caption$/i.test(style) && { caption: true }),
+        };
+        const list = lists[i];
+        if (list && !list.isNullObject) para.list = { numbered: /[\p{L}\p{N}]/u.test(list.listString), level: list.level };
+        const cell = cells[i];
+        if (cell && !cell.isNullObject) {
+          const here = { row: cell.rowIndex, col: cell.cellIndex };
+          if (here.row < last.row || (here.row === last.row && here.col < last.col) || table < 0) table++;
+          last = here;
+          para.cell = { table, ...here };
+        } else {
+          last = { row: Infinity, col: Infinity };
+        }
+        if (pictures[i].items.length) para.pictures = pictures[i].items.length;
+        const found = ranges.get(i);
+        if (found) para.runs = runsOf(texts[i].value, found.items);
+        return para;
       });
+    });
+  }
+
+  async insertTable(rows: string[][]): Promise<void> {
+    await Word.run(async (context) => {
+      const table = context.document.getSelection().insertTable(rows.length, rows[0].length, "After", rows);
+      table.headerRowCount = 1;
+      table.styleBuiltIn = Word.BuiltInStyleName.gridTable4_Accent1;
+      await context.sync();
     });
   }
 

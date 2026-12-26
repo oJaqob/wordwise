@@ -40,7 +40,7 @@ export function longFormStart(text: string, abbr: string): number | null {
   return plausible ? pos + 1 : null;
 }
 
-export function checkAbbreviations(paras: Para[]): Issue[] {
+function collect(paras: Para[]) {
   const uses = new Map<string, Occurrence[]>();
   const defs = new Map<string, Definition[]>();
 
@@ -72,6 +72,18 @@ export function checkAbbreviations(paras: Para[]): Issue[] {
     }
   });
 
+  return { uses, defs };
+}
+
+/** Each abbreviation that is spelled out somewhere, with its full name. */
+export function listAbbreviations(paras: Para[]): { abbr: string; long: string }[] {
+  return [...collect(paras).defs]
+    .map(([abbr, d]) => ({ abbr, long: mostCommon(d.map((x) => x.long)) }))
+    .sort((x, y) => x.abbr.localeCompare(y.abbr));
+}
+
+export function checkAbbreviations(paras: Para[]): Issue[] {
+  const { uses, defs } = collect(paras);
   const issues: Issue[] = [];
   const push = (kind: string, abbr: string, title: string, occurrences: Occurrence[], extra: Partial<Issue> = {}) =>
     issues.push({ key: `abbreviations:${kind}:${abbr}`, check: "abbreviations", title, maybe: false, occurrences, options: [], ...extra });

@@ -1,4 +1,4 @@
-import { check, type CheckId, type Issue, type Para, type Replacement, type Rule } from "./engine";
+import { check, listAbbreviations, type CheckId, type Issue, type Para, type Replacement, type Rule } from "./engine";
 import { DemoHost } from "./host/demo";
 import { StaleError, type DocumentHost } from "./host/types";
 import { WordHost } from "./host/word";
@@ -18,6 +18,11 @@ const GROUPS: Record<CheckId, string> = {
   spelling: "Spelling",
   style: "Style",
   punctuation: "Punctuation",
+  headings: "Headings",
+  lists: "Lists",
+  tables: "Tables",
+  captions: "Table and figure titles",
+  formatting: "Formatting",
   draft: "Left in the text",
   spaces: "Spaces",
 };
@@ -93,9 +98,14 @@ async function scan() {
 const summary = () =>
   issues.length === 0 ? "Nothing inconsistent found." : `${issues.length} ${issues.length === 1 ? "issue" : "issues"} found.`;
 
-function apply(changes: Replacement[]) {
+/** Every change made through this panel since it opened, for the list of changes. */
+const log: { issue: string; from: string; to: string }[] = [];
+
+function apply(changes: Replacement[], issue: string) {
   return work("Making changes…", async () => {
     await host.replace(changes, settings.track);
+    log.push(...changes.map((c) => ({ issue, from: c.at.text, to: c.with })));
+    renderReports();
     await scan();
     return `${changes.length} ${changes.length === 1 ? "change" : "changes"} made. ${summary()}`;
   });
@@ -172,7 +182,7 @@ function card(issue: Issue): HTMLElement {
       fix.hidden = !change;
       if (change) {
         fix.title = `Change to “${change.with}”`;
-        fix.onclick = () => apply([change]);
+        fix.onclick = () => apply([change], issue.title);
       }
       list.append(row);
     }
@@ -181,7 +191,7 @@ function card(issue: Issue): HTMLElement {
     const changes = chosen?.replacements ?? [];
     fixAll.hidden = !changes.length;
     fixAll.textContent = changes.length === 1 ? `Change 1 to “${chosen?.label}”` : `Change all ${changes.length} to “${chosen?.label}”`;
-    fixAll.onclick = () => apply(changes);
+    fixAll.onclick = () => apply(changes, issue.title);
   }
   update();
   return el;
@@ -199,6 +209,7 @@ function openRuleModal(rule: Rule | undefined, onSaved: () => void) {
   const replace = $<HTMLInputElement>("rule-replace");
   const matchCase = $<HTMLInputElement>("rule-case");
   const wild = $<HTMLInputElement>("rule-wild");
+  const similar = $<HTMLInputElement>("rule-similar");
   const error = $("rule-error");
   const opener = document.activeElement as HTMLElement | null;
   $("modal-title").textContent = rule ? "Edit rule" : "Add rule";
@@ -206,6 +217,7 @@ function openRuleModal(rule: Rule | undefined, onSaved: () => void) {
   replace.value = rule?.replace ?? "";
   matchCase.checked = !!rule?.matchCase;
   wild.checked = !!rule?.wildcard;
+  similar.checked = !!rule?.similar;
   error.hidden = true;
   $("rule-confirm").hidden = true;
   $("rule-actions").hidden = false;
@@ -245,7 +257,7 @@ function openRuleModal(rule: Rule | undefined, onSaved: () => void) {
       find.focus();
       return;
     }
-    const values = { find: find.value, replace: replace.value, matchCase: matchCase.checked, wildcard: wild.checked };
+    const values = { find: find.value, replace: replace.value, matchCase: matchCase.checked, wildcard: wild.checked, similar: similar.checked };
     if (rule) Object.assign(rule, values);
     else settings.rules.push(values);
     save();
@@ -284,6 +296,27 @@ function renderRules() {
       return el;
     }),
   );
+}
+
+function renderReports() {
+  $("log-count").textContent = log.length ? `${log.length} ${log.length === 1 ? "change" : "changes"} made since this panel opened.` : "No changes made yet.";
+}
+
+function setUpReports() {
+  renderReports();
+  $("insert-abbreviations").onclick = () =>
+    work("Adding the table…", async () => {
+      const found = listAbbreviations(await host.read());
+      if (!found.length) return "No abbreviations are spelled out in the document, so there is nothing to list.";
+      await host.insertTable([["Abbreviation", "Meaning"], ...found.map((a) => [a.abbr, a.long])]);
+      return `Added a table of ${found.length} ${found.length === 1 ? "abbreviation" : "abbreviations"} at your cursor.`;
+    });
+  $("insert-log").onclick = () =>
+    work("Adding the list…", async () => {
+      if (!log.length) return "No changes have been made yet.";
+      await host.insertTable([["Change", "From", "To"], ...log.map((l) => [l.issue, l.from, l.to])]);
+      return `Added a list of ${log.length} ${log.length === 1 ? "change" : "changes"} at your cursor.`;
+    });
 }
 
 function setUpSettings() {
@@ -385,6 +418,7 @@ function setTheme() {
 function start(inWord: boolean) {
   setTheme();
   setUpSettings();
+  setUpReports();
   $("tab-issues").onclick = () => show("issues");
   $("tab-settings").onclick = () => show("settings");
   if (inWord && !Office.context.requirements.isSetSupported("WordApi", "1.4")) {

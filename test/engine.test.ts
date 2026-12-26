@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { check, type CheckId, type Issue, type Rule } from "../src/engine";
+import { check, listAbbreviations, type CheckId, type Issue, type Para, type Rule } from "../src/engine";
 import { DemoHost } from "../src/host/demo";
 
 const run = (only: CheckId, texts: string[], rules: Rule[] = []) =>
@@ -234,5 +234,124 @@ describe("wildcard rules", () => {
   it("matches any run of letters for *", () => {
     const [issue] = run("rules", ["The program and the programme."], [{ find: "program*", replace: "programme", wildcard: true }]);
     expect(issue.occurrences.map((o) => o.text)).toEqual(["program"]);
+  });
+});
+
+const structured = (only: CheckId, paras: Para[]) =>
+  check(paras, { enabled: { [only]: true }, rules: [] });
+
+describe("headings", () => {
+  it("flags headings at one level that mix Title Case and Sentence case, and fixes them", async () => {
+    const paras: Para[] = [
+      { text: "Annual Staff Report", heading: true, level: 1 },
+      { text: "Our Staff Plans", heading: true, level: 1 },
+      { text: "Our staff plans for next year", heading: true, level: 1 },
+    ];
+    const [issue] = structured("headings", paras);
+    expect(issue.title).toBe("Heading 1 uses different capitalisation");
+    const host = new DemoHost(paras);
+    await host.replace(issue.options.find((o) => o.label === "Title Case")!.replacements);
+    expect((await host.read())[2].text).toBe("Our Staff Plans for Next Year");
+  });
+  it("leaves different levels alone", () => {
+    expect(structured("headings", [
+      { text: "Annual Staff Report", heading: true, level: 1 },
+      { text: "Staff numbers by year", heading: true, level: 2 },
+    ])).toEqual([]);
+  });
+});
+
+describe("lists", () => {
+  const item = (text: string): Para => ({ text, list: { numbered: false, level: 0 } });
+  it("flags items that end differently and makes them match", async () => {
+    const paras = [item("Apples;"), item("Pears"), item("Plums."), { text: "After." }];
+    const [issue] = structured("lists", paras);
+    const host = new DemoHost(paras);
+    await host.replace(issue.options[0].replacements);
+    expect((await host.read()).map((p) => p.text)).toEqual(["Apples;", "Pears;", "Plums.", "After."]);
+  });
+  it("flags a list whose items start with different cases", () => {
+    const issues = structured("lists", [item("Apples"), item("pears"), item("Plums")]);
+    expect(issues.map((i) => i.key.split(":")[1])).toEqual(["capitals"]);
+  });
+  it("leaves a tidy list alone", () => {
+    expect(structured("lists", [item("apples;"), item("pears;"), item("plums.")])).toEqual([]);
+  });
+});
+
+describe("tables", () => {
+  const cell = (text: string, table: number, row: number, col: number): Para => ({ text, cell: { table, row, col } });
+  it("flags cells with and without a full stop in one table", () => {
+    const issues = structured("tables", [cell("Item", 0, 0, 0), cell("Red apples.", 0, 1, 0), cell("Green pears.", 0, 2, 0), cell("Plums", 0, 3, 0)]);
+    expect(issues.map((i) => i.key)).toEqual(["tables:punctuation:0"]);
+  });
+  it("flags table headings in different case styles", () => {
+    const issues = structured("tables", [
+      cell("Total Cost", 0, 0, 0), cell("Total cost", 0, 0, 1), cell("1", 0, 1, 0), cell("2", 0, 1, 1),
+    ]);
+    expect(issues.map((i) => i.key)).toEqual(["tables:headings"]);
+  });
+});
+
+describe("table and figure titles", () => {
+  it("flags captions that are out of order", () => {
+    const issues = structured("captions", [{ text: "Table 1: Costs" }, { text: "Table 3: Totals" }]);
+    expect(issues.map((i) => i.key)).toEqual(["captions:order:table"]);
+  });
+  it("flags different punctuation after the number and unifies it", async () => {
+    const paras = [{ text: "Figure 1: Map" }, { text: "Figure 2: Chart" }, { text: "Figure 3. Plan" }];
+    const [issue] = structured("captions", paras);
+    const host = new DemoHost(paras);
+    await host.replace(issue.options[0].replacements);
+    expect((await host.read())[2].text).toBe("Figure 3: Plan");
+  });
+  it("flags a table with no caption", () => {
+    const cell = (text: string, row: number): Para => ({ text, cell: { table: 0, row, col: 0 } });
+    const issues = structured("captions", [{ text: "Some text." }, cell("Head", 0), cell("Value", 1), { text: "More text." }]);
+    expect(issues.map((i) => i.key)).toEqual(["captions:missing:table"]);
+  });
+  it("accepts a table that has a caption above it", () => {
+    const issues = structured("captions", [{ text: "Table 1: Costs" }, { text: "Head", cell: { table: 0, row: 0, col: 0 } }]);
+    expect(issues).toEqual([]);
+  });
+});
+
+describe("formatting", () => {
+  it("flags highlighted text", () => {
+    const issues = structured("formatting", [{ text: "Check this later.", runs: [{ start: 6, end: 10, italic: false, sub: false, sup: false, highlight: true }] }]);
+    expect(issues[0].occurrences[0].text).toBe("this");
+  });
+  it("flags a phrase that is italic in one place and plain in another", () => {
+    const issues = structured("formatting", [
+      { text: "Smith et al. found it.", runs: [{ start: 6, end: 11, italic: true, sub: false, sup: false, highlight: false }] },
+      { text: "Jones et al. agreed." },
+    ]);
+    expect(issues.map((i) => i.key)).toEqual(["formatting:italic:et al"]);
+  });
+  it("offers subscript and superscript characters for formulae and units", async () => {
+    const paras = [{ text: "CO2 in an area of 5 m2." }];
+    const [issue] = structured("formatting", paras);
+    const host = new DemoHost(paras);
+    await host.replace(issue.options[0].replacements);
+    expect((await host.read())[0].text).toBe("CO₂ in an area of 5 m².");
+  });
+  it("accepts digits that are already subscript", () => {
+    const runs = [{ start: 2, end: 3, italic: false, sub: true, sup: false, highlight: false }];
+    expect(structured("formatting", [{ text: "CO2 is a gas.", runs }])).toEqual([]);
+  });
+});
+
+describe("similar words", () => {
+  it("flags near misses of a preferred name", () => {
+    const [issue] = run("rules", ["Hampshire Country Council agreed. Hampshire County Council met."], [
+      { find: "hcc", replace: "Hampshire County Council", similar: true },
+    ]);
+    expect(issue.occurrences.map((o) => o.text)).toEqual(["Hampshire Country Council"]);
+  });
+});
+
+describe("abbreviation table", () => {
+  it("lists each abbreviation that is spelled out", () => {
+    expect(listAbbreviations([{ text: "The Key Performance Indicator (KPI) rose. KPI." }])).toEqual([{ abbr: "KPI", long: "Key Performance Indicator" }]);
   });
 });

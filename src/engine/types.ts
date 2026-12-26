@@ -6,16 +6,40 @@ export type CheckId =
   | "style"
   | "punctuation"
   | "capitalisation"
+  | "headings"
+  | "lists"
+  | "tables"
+  | "captions"
+  | "formatting"
   | "draft"
   | "spaces"
   | "tense"
   | "rules";
+
+/** A stretch of a paragraph with its own formatting. Only paragraphs that are not plain have them. */
+export interface Run {
+  start: number;
+  end: number;
+  italic: boolean;
+  sub: boolean;
+  sup: boolean;
+  highlight: boolean;
+}
 
 
 export interface Para {
   text: string;
   /** Headings are skipped by the capitalisation check, because title case is normal there. */
   heading?: boolean;
+  /** 1 for Heading 1 and so on; 0 for a title. */
+  level?: number;
+  list?: { numbered: boolean; level: number };
+  /** Where it sits in a table. `table` counts the document's tables from 0. */
+  cell?: { table: number; row: number; col: number };
+  /** Styled as a caption. */
+  caption?: boolean;
+  pictures?: number;
+  runs?: Run[];
 }
 
 export interface Occurrence {
@@ -59,6 +83,8 @@ export interface Rule {
   matchCase?: boolean;
   /** `*` matches any run of letters and `?` any one letter. */
   wildcard?: boolean;
+  /** Also flag near misspellings of the preferred text. */
+  similar?: boolean;
   note?: string;
 }
 

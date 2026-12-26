@@ -91,3 +91,41 @@ export function find(paras: Para[], pattern: RegExp): { occ: Occurrence; match: 
     })),
   );
 }
+
+export type CaseStyle = "title" | "sentence";
+
+/** Whether a heading is in Title Case or Sentence case. Null when it is too short or mixed to say. */
+export function caseStyle(text: string): CaseStyle | null {
+  const words = tokenise(text).filter((t) => /^\p{L}+$/u.test(t.text));
+  const rest = words.slice(1).filter((t) => !SMALL.has(t.text.toLowerCase()) && !isUpper(t.text) && t.text.length > 1);
+  if (!rest.length) return null;
+  const caps = rest.filter((t) => isTitle(t.text)).length;
+  return caps === rest.length ? "title" : caps === 0 ? "sentence" : null;
+}
+
+/** Words that are capitalised in the middle of ordinary sentences, so they are names and stay as they are. */
+export function properNouns(paras: Para[]): Set<string> {
+  const names = new Set<string>();
+  for (const p of paras) {
+    if (p.heading || p.cell) continue;
+    for (const m of mask(p.text).matchAll(/(?<=[\p{Ll}\p{N},;:] )\p{Lu}\p{Ll}+/gu)) names.add(m[0]);
+  }
+  return names;
+}
+
+/** The word-by-word changes that put `text` into the given case style, as occurrences in paragraph `para`. */
+export function recase(paras: Para[], para: number, from: number, text: string, to: CaseStyle, names: Set<string>) {
+  const out: { at: Occurrence; with: string }[] = [];
+  const words = tokenise(text).filter((t) => /^\p{L}+$/u.test(t.text));
+  words.forEach((t, i) => {
+    const w = t.text;
+    if (/\p{Lu}/u.test(w.slice(1))) return; // Acronyms and names such as iPhone.
+    const first = i === 0;
+    const last = i === words.length - 1;
+    let next = w;
+    if (to === "title") next = first || last || !SMALL.has(w.toLowerCase()) ? capitalise(w) : w;
+    else next = first ? capitalise(w) : names.has(w) || SMALL.has(w.toLowerCase()) ? w : w.toLowerCase();
+    if (next !== w) out.push({ at: occurrence(paras, para, from + t.start, from + t.end), with: next });
+  });
+  return out;
+}

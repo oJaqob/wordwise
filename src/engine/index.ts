@@ -1,12 +1,17 @@
 import { checkAbbreviationForms, checkAbbreviations } from "./abbreviations";
 import { checkCapitalisation } from "./capitalisation";
+import { checkCaptions } from "./captions";
 import { checkDashes } from "./dashes";
 import { checkDraft } from "./draft";
+import { checkFormatting } from "./formatting";
+import { checkHeadings } from "./headings";
 import { checkHyphenation } from "./hyphenation";
+import { checkLists } from "./lists";
 import { checkPunctuation } from "./punctuation";
 import { checkRules } from "./rules";
 import { checkSpelling } from "./spelling";
 import { checkSpaces, checkStyle } from "./style";
+import { checkTables } from "./tables";
 import { checkTense } from "./tense";
 import type { CheckConfig, Issue, Para } from "./types";
 
@@ -23,6 +28,11 @@ export function check(paras: Para[], config: CheckConfig): Issue[] {
     ...(on.spelling ? checkSpelling(paras) : []),
     ...(on.style ? checkStyle(paras) : []),
     ...(on.punctuation ? checkPunctuation(paras, config) : []),
+    ...(on.headings ? checkHeadings(paras) : []),
+    ...(on.lists ? checkLists(paras) : []),
+    ...(on.tables ? checkTables(paras) : []),
+    ...(on.captions ? checkCaptions(paras) : []),
+    ...(on.formatting ? checkFormatting(paras) : []),
     ...(on.draft ? checkDraft(paras) : []),
     ...(on.spaces ? checkSpaces(paras) : []),
   ];
@@ -31,3 +41,4 @@ export function check(paras: Para[], config: CheckConfig): Issue[] {
 }
 
 export * from "./types";
+export { listAbbreviations } from "./abbreviations";

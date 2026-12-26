@@ -12,6 +12,11 @@ function fakeWord(paragraphs: Run[][]) {
   const live = (runs: Run[]) => runs.filter((r) => !r.deleted).map((r) => r.text).join("");
   const items = paragraphs.map((runs) => ({
     styleBuiltIn: "Normal",
+    isListItem: false,
+    tableNestingLevel: 0,
+    inlinePictures: { load() {}, items: [] as unknown[] },
+    font: { load() {}, italic: false, subscript: false, superscript: false, highlightColor: null as string | null },
+    getTextRanges: (): any => ({ load() {}, items: [] }),
     getReviewedText: () => ({ value: live(runs) }),
     search(text: string) {
       const found = runs.flatMap((run) => {
@@ -38,7 +43,7 @@ function fakeWord(paragraphs: Run[][]) {
     },
   };
   vi.stubGlobal("Word", { run: (job: any) => job(context) });
-  return { doc, text: () => paragraphs.map(live) };
+  return { doc, items, text: () => paragraphs.map(live) };
 }
 afterEach(() => vi.unstubAllGlobals());
 const at = (nth: number, text = "e-mail", para = 0) => ({ para, start: 0, end: 0, text, nth });
@@ -77,4 +82,24 @@ describe("field codes", () => {
   it("drops a field that has no result", () => {
     expect(visibleText("a\u0013 TOC \\o \u0015b")).toBe("ab");
   });
+});
+
+it("reads where italic and highlighted words sit in a paragraph", async () => {
+  const word = fakeWord([[{ text: "Smith et al. found a note" }]]);
+  const para = word.items[0];
+  para.font.italic = null as never;
+  para.font.highlightColor = "" as never;
+  const range = (text: string, italic: boolean, highlight: string | null) => ({
+    text,
+    font: { italic, subscript: false, superscript: false, highlightColor: highlight },
+  });
+  para.getTextRanges = () => ({
+    load() {},
+    items: [range("Smith", false, null), range("et", true, null), range("al.", true, null), range("found", false, null), range("a", false, null), range("note", false, ""), ],
+  });
+  const [read] = await new WordHost().read();
+  expect(read.runs?.map((r) => [read.text.slice(r.start, r.end), r.italic, r.highlight])).toEqual([
+    ["et al.", true, false],
+    ["note", false, true],
+  ]);
 });
