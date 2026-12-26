@@ -425,6 +425,11 @@ describe("number style", () => {
     expect(await fixed(t, issue, "Words (three)")).toEqual(["It took ten to twenty minutes, then two to three days, and five more."]);
     expect(await fixed(t, issue, "Digits (3)")).toEqual(["It took 10–20 minutes, then 2–3 days, and 5 more."]);
   });
+  it("leaves footers and “Page 1 of 2” alone", () => {
+    const t = [{ text: "We saw three birds and 5 cats." }, { text: "Confidential Page 1 of 2", part: { kind: "footer" as const, n: 1 } }, { text: "See page 1 of 2." }];
+    const issues = check(t, { enabled: { spelling: true }, rules: [] });
+    expect(issues.flatMap((i) => i.occurrences.map((o) => o.para)).every((p) => p === 0)).toBe(true);
+  });
   it("leaves a range alone when it runs past twenty", () => {
     expect(spelt(["Allow 5–50 minutes, or three days."])).toEqual([]);
   });

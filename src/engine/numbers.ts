@@ -20,7 +20,7 @@ const REFERENCE =
 /** Whether the digit at `at` labels something (section 2) or sits in a reference (s.1(4)), rather than counting. */
 function isReference(text: string, at: number): boolean {
   const before = text.slice(Math.max(0, at - 40), at);
-  return REFERENCE.test(before) || /[\p{L}\p{N}]\($/u.test(before);
+  return REFERENCE.test(before) || /[\p{L}\p{N}]\($/u.test(before) || /\bpages?\s+\d+\s+of\s+$/i.test(before);
 }
 
 /** What a figure at the start of a sentence may be followed by without counting anything: units and months. */
@@ -30,15 +30,17 @@ const NOT_COUNTED =
 const startsSentence = (text: string, at: number) => /(?:^|[.!?]["”’)]*\s+)$/.test(text.slice(0, at));
 const amount = (text: string) => Number(text.replace(/,/g, ""));
 const inside = (o: Occurrence, spans: Occurrence[]) => spans.some((r) => r.para === o.para && o.start >= r.start && o.end <= r.end);
-const unquoted = (paras: Para[], pattern: RegExp) => find(paras, pattern).filter((h) => !paras[h.occ.para].heading);
+/** Headers and footers hold page numbers and running titles, not prose to hold to a number style. */
+const furniture = (p: Para) => p.part?.kind === "header" || p.part?.kind === "footer";
+const unquoted = (paras: Para[], pattern: RegExp) => find(paras, pattern).filter((h) => !paras[h.occ.para].heading && !furniture(paras[h.occ.para]));
 const sentenceCase = (paras: Para[], o: Occurrence, text: string) => (startsSentence(paras[o.para].text, o.start) ? capitalise(text) : text);
 
 /** Single digits and words from two to ten, and ranges such as 10–20 or ten to twenty, spelt both ways. */
 function consistency(paras: Para[]): Issue[] {
   const digitRanges = find(paras, /(?<![\p{L}\p{N}.,/:%$£€#–-])(\d{1,2})(?:\s?[–-]\s?|\s+to\s+)(\d{1,2})(?![\p{L}\p{N}%/:–-]|[.,]\d)/gu).filter(
-    (h) => !isReference(paras[h.occ.para].text, h.occ.start),
+    (h) => !furniture(paras[h.occ.para]) && !isReference(paras[h.occ.para].text, h.occ.start),
   );
-  const wordRanges = find(paras, new RegExp(word(`(?:${alternatives(2, 10)})${WORD_RANGE_SEP}(?:${alternatives(3, 20)})`), "giu"));
+  const wordRanges = unquoted(paras, new RegExp(word(`(?:${alternatives(2, 10)})${WORD_RANGE_SEP}(?:${alternatives(3, 20)})`), "giu"));
   const asRange = (hits: typeof digitRanges, wordy: boolean) =>
     hits
       .filter((h) => {
