@@ -25,11 +25,24 @@ const IRREGULAR_PAST = new Set(
     "heard held wrote sat spoke lost met paid sent built fell understood meant led chose drove ate slept wore threw " +
     "broke forgot woke showed asked replied").split(" "),
 );
+/** Base forms of common verbs. Not ones whose past is spelt the same (put, set, read, cut, let). */
+const VERBS = (
+  "say tell feel think know want need find get go make take see seem ask keep become continue try believe hope have do " +
+  "come give leave look live love like hate end begin start remain hold modify change move add use create update review " +
+  "check adjust apply run work open close build write read_ choose pick select edit remove delete save send share " +
+  "show set_ turn call help join manage meet plan prepare provide record replace require reset restore return " +
+  "review run store submit support test track try understand verify visit wait watch accept allow answer arrange " +
+  "assign begin bring buy carry cover decide define describe determine discuss enter explain follow include increase " +
+  "learn list mark mean note offer order pay prefer produce reduce refer remember report reply respond rely repeat " +
+  "sign sit speak spend stand stop suggest talk teach trust update walk win wish wonder wrap fix finish drop draw " +
+  "handle log lock load map match merge name notice pass print push raise reach reject rename resolve sort split " +
+  "switch tag tick toggle type upload view"
+)
+  .split(" ")
+  .filter((v) => !v.endsWith("_"));
+/** Base forms and their -s forms: "I modify", "he modifies". */
 const PRESENT = new Set(
-  ("say says tell tells feel feels think thinks know knows want wants need needs find finds get gets go goes make " +
-    "makes take takes see sees seem seems ask asks keep keeps become becomes continue continues try tries believe " +
-    "believes hope hopes have has do does come comes give gives leave leaves put puts look looks live lives love " +
-    "loves like likes hate hates end ends begin begins start starts remain remains hold holds").split(" "),
+  VERBS.flatMap((v) => [v, /(?:s|x|ch|sh|z|o)$/.test(v) ? `${v}es` : /[^aeiou]y$/.test(v) ? `${v.slice(0, -1)}ies` : `${v}s`]).concat(["has", "does", "goes"]),
 );
 /** Ends in "ed" but is not a past tense verb. */
 const NOT_PAST = new Set(

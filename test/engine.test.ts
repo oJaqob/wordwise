@@ -52,6 +52,10 @@ describe("tense", () => {
     expect(i.title).toBe("Mostly past tense, but a sentence is present");
     expect(i.occurrences.map((o) => o.text)).toEqual(["says"]);
   });
+  it("flags a present-tense verb the list did not name, such as modify", () => {
+    const [i] = run("tense", [past + "At this point, I modify the set boundary."]);
+    expect(i.occurrences.map((o) => o.text)).toEqual(["modify"]);
+  });
   it("leaves a first-person opinion alone in a past-tense paragraph", () => {
     expect(run("tense", [past + "I do not feel as though this was aimed at me."])).toEqual([]);
     expect(run("tense", [past + "I don’t think it matters."])).toEqual([]);
