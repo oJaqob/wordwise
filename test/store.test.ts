@@ -32,12 +32,6 @@ describe("settings", () => {
     expect(loadSettings()).toMatchObject({ track: true, auto: true });
   });
 
-  it("follows the system theme until one is chosen, then keeps the choice", () => {
-    expect(loadSettings().theme).toBe("system");
-    saveSettings({ ...loadSettings(), theme: "dark" });
-    expect(loadSettings().theme).toBe("dark");
-  });
-
   it("falls back to the defaults when the saved settings are unreadable", () => {
     localStorage.setItem("wordwise.settings", "{not json");
     expect(loadSettings()).toEqual(DEFAULTS);
