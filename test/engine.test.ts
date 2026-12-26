@@ -551,3 +551,15 @@ describe("contractions in a formal document", () => {
     expect(both.filter((i) => i.key === "spelling:contraction-register")).toEqual([]);
   });
 });
+
+describe("repeated words", () => {
+  it("flags a word written twice in a row and removes the second", async () => {
+    const t = ["Red and and blue. The the end, and we won."];
+    const issues = run("spelling", t).filter((i) => i.key.startsWith("spelling:repeat"));
+    expect(issues.map((i) => i.title)).toEqual(["and and → and", "the the → the"]);
+    expect(await fixed(t, issues[1], "the")).toEqual(["Red and and blue. The end, and we won."]);
+  });
+  it("leaves doublings that are grammatical", () => {
+    expect(run("spelling", ["She had had enough. I know that that is odd."]).filter((i) => i.key.startsWith("spelling:repeat"))).toEqual([]);
+  });
+});

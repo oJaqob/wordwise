@@ -1,5 +1,5 @@
 import { adaptCase, find, formOptions, word, type Form } from "./text";
-import type { Issue, Para } from "./types";
+import type { Issue, Occurrence, Para } from "./types";
 
 /** British and American spellings of the same word. */
 const UK_US: [string, string][] = [
@@ -194,6 +194,25 @@ export function checkSpelling(paras: Para[]): Issue[] {
       maybe: false,
       occurrences: hits,
       options: [{ label: right, count: 0, replacements: hits.map((at) => ({ at, with: adaptCase(at.text, right) })) }],
+    });
+  }
+
+  // The same word twice in a row: "and and". Some doublings are grammatical ("had had", "that that").
+  const doubled = new Map<string, { at: Occurrence; with: string }[]>();
+  for (const h of find(paras, /(?<![\p{L}\p{N}’'-])(\p{L}+)[ \t]+\1(?![\p{L}\p{N}’-])/giu)) {
+    const w = h.match[1].toLowerCase();
+    if (w === "had" || w === "that") continue;
+    (doubled.get(w) ?? doubled.set(w, []).get(w)!).push({ at: h.occ, with: h.match[1] });
+  }
+  for (const [w, fixes] of doubled) {
+    issues.push({
+      key: `spelling:repeat:${w}`,
+      check: "spelling",
+      title: `${w} ${w} → ${w}`,
+      note: "The same word twice in a row.",
+      maybe: false,
+      occurrences: fixes.map((f) => f.at),
+      options: [{ label: w, count: 0, replacements: fixes }],
     });
   }
 
