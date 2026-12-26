@@ -291,7 +291,7 @@ function card(issue: Issue): HTMLElement {
     fixAll.hidden = !changes.length;
     const affected = issue.occurrences.filter((at) => changes.some((r) => inside(r.at, at))).length;
     const label = part(el, ".fix-all-label");
-    label.textContent = affected === 1 ? `Change 1 to “${chosen?.label}”` : `Change all ${number(affected)} to “${chosen?.label}”`;
+    label.textContent = `Change ${number(affected)} to “${chosen?.label}”`;
     fixAll.title = label.textContent;
     fixAll.onclick = () => apply(changes, issue.title, affected);
   }
