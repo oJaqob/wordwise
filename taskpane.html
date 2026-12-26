@@ -8,7 +8,7 @@
     <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
-  <body>
+  <body class="flex min-h-dvh flex-col">
     <header class="sticky top-0 z-10 border-b border-line bg-bg">
       <div class="flex items-center gap-2 px-3 pt-3 pb-1">
         <img src="/assets/logo.svg" alt="" width="20" height="20" class="flex-none" />
@@ -32,8 +32,8 @@
       <span data-icon="info" class="mt-px"></span><span id="banner-text"></span>
     </div>
 
-    <main id="view-issues" role="tabpanel" aria-labelledby="tab-issues" class="p-3">
-      <section id="intro" class="mx-auto max-w-sm px-1 pt-6 pb-4">
+    <main id="view-issues" role="tabpanel" aria-labelledby="tab-issues" class="flex flex-1 flex-col p-3">
+      <section id="intro" class="mx-auto w-full max-w-sm px-1 pt-6 pb-4">
         <span data-icon="documentSearch" class="block size-10 text-soft [&_svg]:size-full"></span>
         <h1 class="mt-3 text-lg font-semibold">Find what doesn't match</h1>
         <p class="mt-1 text-soft">Samewise spots the hyphens, capitals, numbers and abbreviations that drift partway through a document, and fixes them in a click.</p>
@@ -54,7 +54,7 @@
         <div class="panel"><div class="space-y-2 p-3"><div class="skeleton h-4 w-2/5"></div><div class="skeleton h-3 w-4/5"></div><div class="skeleton h-3 w-1/2"></div></div></div>
       </div>
 
-      <section id="done" class="arrive px-1 pt-10 pb-6 text-center" hidden>
+      <section id="done" class="arrive my-auto px-1 py-6 text-center" hidden>
         <span data-icon="done" class="mx-auto block size-14 text-success [&_svg]:size-full"></span>
         <h1 class="mt-3 text-lg font-semibold" id="done-title"></h1>
         <p class="mx-auto mt-1 max-w-xs text-soft" id="done-text"></p>
