@@ -472,12 +472,6 @@ function renderLog() {
 
 function setUpLog() {
   renderLog();
-  $("insert-log").onclick = () =>
-    work(async () => {
-      const entries = mine();
-      await host.insertTable([["Time", "Change", "From", "To"], ...entries.map((e) => [new Date(e.at).toLocaleString(), e.where ? `${e.issue} (${e.where})` : e.issue, e.from, e.to])]);
-      return `Added a list of ${plural(entries.length, "change")} at your cursor`;
-    });
   $("clear-log").onclick = () =>
     confirmFirst("Clear the log?", "This removes the list of changes made to this document. The changes themselves stay.", "Clear log", () => {
       saveLog(loadLog().filter((e) => e.doc !== docKey));
