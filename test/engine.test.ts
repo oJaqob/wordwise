@@ -450,3 +450,16 @@ describe("number style", () => {
     expect(await fixed(t, issue, "Figure and word (3 million)")).toEqual(["It cost £2 billion, helped 3 million people, and 3 million more; 1,234,567 stays."]);
   });
 });
+
+describe("months", () => {
+  it("flags a month written in full and abbreviated, and converts either way", async () => {
+    const t = ["Started Oct 2024, reviewed on 5 October 2025, may change."];
+    const [issue] = run("style", t);
+    expect(issue.key).toBe("style:months");
+    expect(await fixed(t, issue, "Full (October)")).toEqual(["Started October 2024, reviewed on 5 October 2025, may change."]);
+    expect(await fixed(t, issue, "Abbreviated (Oct)")).toEqual(["Started Oct 2024, reviewed on 5 Oct 2025, may change."]);
+  });
+  it("leaves a month alone when it is written one way", () => {
+    expect(run("style", ["Oct 2024 and 5 Nov 2024."])).toEqual([]);
+  });
+});

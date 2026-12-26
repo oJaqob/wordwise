@@ -1,4 +1,10 @@
 import { find, formOptions } from "./text";
+
+const MONTHS = "January February March April May June July August September October November December".split(" ");
+const SHORT = MONTHS.map((m) => m.slice(0, 3));
+/** Whole word, in a date: after a day ("5 Oct") or before a year ("Oct 2024"). Capitalised, so "mar" and "may" the verb are left. */
+const monthIn = (names: string) =>
+  new RegExp(String.raw`(?<![\p{L}\p{N}])(?:(?<=\d(?:st|nd|rd|th)? )(?:${names})(?![\p{L}\p{N}])|(?:${names})(?![\p{L}\p{N}])(?= \d{4}(?![\p{L}\p{N}])))`, "gu");
 import type { Issue, Para } from "./types";
 
 const NBSP = " ";
@@ -6,6 +12,29 @@ const NBSP = " ";
 /** Decades, thousand separators and spaces before units. */
 export function checkStyle(paras: Para[]): Issue[] {
   const issues: Issue[] = [];
+
+  const full = find(paras, monthIn(MONTHS.filter((m) => m !== "May").join("|"))).map((h) => h.occ);
+  const short = find(paras, monthIn([...SHORT.filter((m) => m !== "May"), "Sept"].join("|"))).map((h) => h.occ);
+  if (full.length && short.length) {
+    issues.push({
+      key: "style:months",
+      check: "style",
+      title: "Months are written in full and abbreviated",
+      note: "For example Oct 2024 and October 2024.",
+      maybe: false,
+      occurrences: [...short, ...full],
+      options: formOptions(
+        [
+          { label: "Full (October)", occs: full },
+          { label: "Abbreviated (Oct)", occs: short },
+        ],
+        (at, label) =>
+          label.startsWith("Full")
+            ? (MONTHS.find((m) => m.startsWith(at.text.slice(0, 3))) ?? at.text)
+            : at.text.slice(0, 3),
+      ),
+    });
+  }
 
   const decades = [
     { label: "1990s", re: /(?<![\p{L}\p{N}])(?:1[5-9]|20)\d0s(?![\p{L}\p{N}])/gu },
