@@ -123,3 +123,12 @@ it("selects a paragraph longer than Word's search limit", async () => {
   await host.select({ para: 0, start: 0, end: long.length, text: long, nth: 0 });
   expect(word.doc.selected).toBe(`0-${long.length}`);
 });
+
+it("treats a subtitle as prose and drops angle brackets Word wraps round a title", async () => {
+  const word = fakeWord([[{ text: "<The Cost of Staying>" }], [{ text: "<The relationship I need to escape>" }]]);
+  word.items[0].styleBuiltIn = "Title";
+  word.items[1].styleBuiltIn = "Subtitle";
+  const [title, subtitle] = await new WordHost().read();
+  expect([title.text, title.heading]).toEqual(["The Cost of Staying", true]);
+  expect(subtitle.heading).toBe(false);
+});

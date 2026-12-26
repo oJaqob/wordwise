@@ -17,6 +17,9 @@ export function visibleText(text: string): string {
   return out.replace(/[\u0013\u0014\u0015]/g, "");
 }
 
+/** Some Word builds wrap a title in angle brackets; the page doesn't show them. */
+const shown = (text: string, heading: boolean) => (heading ? text.replace(/^(\s*)<([^<>]*)>(\s*)$/, "$1$2$3") : text);
+
 /** Places each word's formatting in the paragraph text, joining neighbours that share it. */
 function runsOf(raw: string, words: Word.Range[]): Run[] | undefined {
   const runs: Run[] = [];
@@ -93,11 +96,12 @@ export class WordHost implements DocumentHost {
       let last = { row: Infinity, col: Infinity };
       return items.map((p, i) => {
         const style = String(p.styleBuiltIn);
-        const heading = /^(heading|title|subtitle)/i.test(style);
+        // A subtitle is a line of prose, so it is not held to a capitalisation style.
+        const heading = /^(heading|title)/i.test(style);
         const level = /^heading(\d)/i.exec(style)?.[1];
         const para: Para = {
           // Contents entries repeat the headings, so keep their place but check nothing in them.
-          text: /^toc/i.test(style) ? "" : visibleText(texts[i].value),
+          text: /^toc/i.test(style) ? "" : shown(visibleText(texts[i].value), heading),
           heading,
           ...(heading && { level: level ? Number(level) : 0 }),
           ...(/^caption$/i.test(style) && { caption: true }),
