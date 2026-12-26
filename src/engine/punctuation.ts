@@ -39,6 +39,7 @@ const startsQuote = (text: string, at: number) =>
 function brackets(paras: Para[]): Issue[] {
   const open: Occurrence[] = [];
   const backwards: Occurrence[] = [];
+  const unclosed: Occurrence[] = [];
   paras.forEach((para, p) => {
     const text = para.text;
     const stack: { ch: string; at: number }[] = [];
@@ -48,8 +49,16 @@ function brackets(paras: Para[]): Issue[] {
       if (ch === "’") {
         if (stack[stack.length - 1]?.ch === "‘" && endsQuote(text, at)) stack.pop();
       } else if (ch === "‘") {
-        if (startsQuote(text, at)) stack.push({ ch, at });
-        else if (stack[stack.length - 1]?.ch === "‘" && !LETTER.test(text[at + 1] ?? "")) {
+        if (startsQuote(text, at)) {
+          const lead = /([,;:.])\s+$/u.exec(text.slice(0, at));
+          if (stack[stack.length - 1]?.ch === "‘" && lead) {
+            // Single quotes don't nest here, so a new ‘ after a comma means the last quotation was never closed.
+            stack.pop();
+            const comma = at - lead[0].length;
+            unclosed.push(occurrence(paras, p, comma, comma + 1));
+          }
+          stack.push({ ch, at });
+        } else if (stack[stack.length - 1]?.ch === "‘" && !LETTER.test(text[at + 1] ?? "")) {
           // A ‘ with nothing after it can't open a quotation: it is a closing mark typed after a space, which Word curled the wrong way.
           stack.pop();
           const from = /\s/.test(text[at - 1] ?? "") && at > 1 ? at - 1 : at;
@@ -80,6 +89,22 @@ function brackets(paras: Para[]): Issue[] {
         },
       ]
     : [];
+  const missing: Issue[] = unclosed.length
+    ? [
+        {
+          key: "punctuation:missing-close-quote",
+          check: "punctuation",
+          title: "Quotation mark missing before the next one opens",
+          note: "A quotation is still open when the next one begins, so a closing ’ is probably missing before the punctuation.",
+          maybe: true,
+          occurrences: unclosed,
+          options: [
+            { label: "Add ’ before it", count: 0, replacements: unclosed.map((at) => ({ at, with: `’${paras[at.para].text[at.start]}` })) },
+          ],
+        },
+      ]
+    : [];
+  turned.push(...missing);
   if (!open.length) return turned;
   return [
     ...turned,

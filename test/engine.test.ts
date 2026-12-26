@@ -501,8 +501,9 @@ describe("quote marks", () => {
     expect(run("punctuation", ["It’s ‘fine’ and he is 5'10\"."]).filter((i) => i.key === "punctuation:quote-marks")).toEqual([]);
   });
   it("flags a single quote that is never closed but not an apostrophe", () => {
-    const open = run("punctuation", ["‘I cannot calm down, ‘I’m begging you."]).find((i) => i.key === "punctuation:brackets");
-    expect(open?.occurrences.map((o) => o.start)).toEqual([0, 21]);
+    const issues = run("punctuation", ["‘I cannot calm down, ‘I’m begging you."]);
+    expect(issues.find((i) => i.key === "punctuation:brackets")?.occurrences.map((o) => o.start)).toEqual([21]);
+    expect(issues.some((i) => i.key === "punctuation:missing-close-quote")).toBe(true);
     expect(run("punctuation", ["‘Fine’, said the authors’ editor, who’d left ‘tis behind."]).filter((i) => i.key === "punctuation:brackets")).toEqual([]);
   });
 });
@@ -604,5 +605,15 @@ describe("closing quotation mark facing the wrong way", () => {
     expect(issues.find((i) => i.key === "punctuation:brackets")).toBeUndefined();
     const issue = issues.find((i) => i.key === "punctuation:wrong-way-quote")!;
     expect(await fixed(t, issue, "Use ’ and remove the space")).toEqual(["She said ‘I’m so sorry’, ‘I really cannot calm down,’ and left."]);
+  });
+});
+
+describe("closing quotation mark missing", () => {
+  it("adds ’ before the comma when the next quotation opens while one is still open", async () => {
+    const t = ["Real: ‘I’m so sorry’, ‘I really cannot calm down, ‘I’m begging you’, and ‘baby, are you there?’."];
+    const issues = run("punctuation", t);
+    const issue = issues.find((i) => i.key === "punctuation:missing-close-quote")!;
+    expect(await fixed(t, issue, "Add ’ before it")).toEqual(["Real: ‘I’m so sorry’, ‘I really cannot calm down’, ‘I’m begging you’, and ‘baby, are you there?’."]);
+    expect(issues.find((i) => i.key === "punctuation:brackets")).toBeUndefined();
   });
 });
