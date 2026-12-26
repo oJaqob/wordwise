@@ -12,6 +12,14 @@ The inline SVG icons in `src/ui/icons.ts` come from [`@fluentui/svg-icons`](http
 - The icons are bundled into the build as inline SVG, so the MIT notice travels with them through this file.
 - The licence covers the artwork. It grants no rights to Microsoft's trademarks.
 
+### Harper
+
+The grammar check runs [`harper.js`](https://github.com/Automattic/harper) 3.2.0 in the panel as WebAssembly.
+
+- Licence: Apache-2.0. Copyright 2024 Automattic Inc.
+- No NOTICE file ships with it. The licence text is served beside the add-in at `/licences/harper.js.txt`.
+- It depends on [`fflate`](https://github.com/101arrowz/fflate) 0.8.4, MIT, Copyright (c) Arjun Barrett, served at `/licences/fflate.txt`.
+
 ### Office.js
 
 The panel loads `office.js` from Microsoft's servers at run time. It is not bundled or redistributed. Microsoft's own terms apply to it.

@@ -65,3 +65,4 @@ export function check(paras: Para[], config: CheckConfig): Issue[] {
 export * from "./types";
 export { listAbbreviations } from "./abbreviations";
 export { quotedSpans } from "./quotes";
+export { checkGrammar, dialectOf, RULES_OFF } from "./grammar";

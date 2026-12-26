@@ -1,0 +1,59 @@
+import { Dialect, LocalLinter } from "harper.js";
+import { binaryInlined } from "harper.js/binaryInlined";
+import { beforeAll, describe, expect, it } from "vitest";
+import { checkGrammar, dialectOf, type Para } from "../src/engine";
+
+let linter: LocalLinter;
+beforeAll(async () => {
+  linter = new LocalLinter({ binary: binaryInlined, dialect: Dialect.British });
+  await linter.setup();
+}, 60_000);
+
+const paras = (...texts: string[]): Para[] => texts.map((text) => ({ text }));
+const grammar = (list: Para[], keepQuotes = true) => checkGrammar(list, linter, { keepQuotes });
+
+describe("grammar", () => {
+  it("groups the same mistake and fixes every place it appears", async () => {
+    const issues = await grammar(paras("She could of left.", "We could of stayed."));
+    const issue = issues.find((i) => i.title === "could of → could have");
+    expect(issue?.check).toBe("grammar");
+    expect(issue?.occurrences.map((o) => o.para)).toEqual([0, 1]);
+    expect(issue?.options[0].replacements.map((r) => r.with)).toEqual(["could have", "could have"]);
+  });
+
+  it("points at the right words after an emoji in an earlier paragraph", async () => {
+    const [issue] = await grammar(paras("Done 😀 today.", "He could of gone."));
+    expect(issue.occurrences[0]).toMatchObject({ para: 1, start: 3, end: 11, text: "could of" });
+  });
+
+  it("leaves what someone said as written, unless quotations are checked too", async () => {
+    const said = paras("He wrote “we could of won” in the letter.");
+    expect(await grammar(said)).toEqual([]);
+    expect((await grammar(said, false)).map((i) => i.title)).toContain("could of → could have");
+  });
+
+  it("leaves misspellings and repeated words to the other checks", async () => {
+    expect(await grammar(paras("I recieved the the letter."))).toEqual([]);
+  });
+
+  it("skips headers, footers and comments", async () => {
+    const list: Para[] = [
+      { text: "They could of known.", part: { kind: "header", n: 1 } },
+      { text: "They could of known.", part: { kind: "comment", n: 1 } },
+    ];
+    expect(await grammar(list)).toEqual([]);
+  });
+
+  it("gives an issue the same key on every check, so ignoring it lasts", async () => {
+    const [a] = await grammar(paras("An user signed in."));
+    const [b] = await grammar(paras("Later, an user signed in."));
+    expect(a.key).toBe(b.key);
+  });
+});
+
+describe("dialect", () => {
+  it("holds a document to American English when it spells that way, and British otherwise", () => {
+    expect(dialectOf(paras("We organize and analyze the color data."))).toBe("american");
+    expect(dialectOf(paras("Short note."))).toBe("british");
+  });
+});

@@ -1,6 +1,6 @@
 # Wordwise
 
-A Word add-in that finds inconsistent hyphenation, capitalisation and abbreviations, and applies your own wording rules. Checking happens inside the panel; document text is not sent anywhere. The panel does load Microsoft's Office.js from Microsoft's servers, as every Office add-in must.
+A Word add-in that finds inconsistent hyphenation, capitalisation and abbreviations, checks grammar, and applies your own wording rules. Checking happens inside the panel; document text is not sent anywhere. Grammar uses [Harper](https://github.com/Automattic/harper), which runs on the device and downloads about 8 MB the first time it is used. The panel does load Microsoft's Office.js from Microsoft's servers, as every Office add-in must.
 
 ## Try the panel without Word
 
@@ -33,6 +33,7 @@ The button is on the Review tab. Changes you deploy later appear when the panel 
 
 - `src/engine/`: the checks. Plain functions from paragraphs to issues, with no knowledge of Word.
 - `src/host/word.ts`: reads, selects and replaces text in Word. `demo.ts` stands in for it in a browser.
+- `src/engine/grammar.ts`: turns Harper's lints into issues. `src/grammar.ts` loads Harper in a web worker.
 - `src/engine/quotes.ts`: masks quoted words so wording checks leave what someone said as written.
 - `taskpane.html`: all of the panel's structure, including templates for repeated parts. `src/main.ts` fills them in.
 - `src/ui/`: the icons (Fluent System Icons, MIT; see `THIRD-PARTY.md`) and the name, description and icon of each check.

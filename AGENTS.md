@@ -1,6 +1,6 @@
 # Wordwise
 
-A Word add-in that checks a document for inconsistencies (hyphenation, capitalisation, abbreviations, punctuation, numbers, spelling variety) and applies the user's own wording rules. It is a consistency checker, not a grammar checker, so missing words are out of scope.
+A Word add-in that checks a document for inconsistencies (hyphenation, capitalisation, abbreviations, punctuation, numbers, spelling variety) applies the user's own wording rules, and checks grammar on the device with [Harper](https://github.com/Automattic/harper).
 
 ## Commands
 
@@ -14,6 +14,7 @@ Run `pnpm typecheck` and `pnpm test` before finishing a change.
 ## Layout
 
 - `src/engine/`: the checks. Plain functions from paragraphs to `Issue[]`, with no knowledge of Word. `index.ts` wires them up.
+- `src/engine/grammar.ts`: turns Harper's lints into issues. It leaves spelling, repeated words and regional wording to Word and the other checks, and skips quotes, headers, footers and comments. `src/grammar.ts` loads Harper in a web worker the first time grammar is checked.
 - `src/host/word.ts`: reads, selects and replaces text in Word. `demo.ts` stands in for it in a browser.
 - `src/ui/`: icons (Fluent System Icons, inline SVG via `?raw`) and the name and description of each check in `checks.ts`.
 - `taskpane.html`: all of the panel's markup, including templates. `src/main.ts` fills them in.

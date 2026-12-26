@@ -4,6 +4,7 @@ import type { IconName } from "./icons";
 /** Every check, in the order its group is shown, with what it looks for in a reader's terms. */
 export const CHECKS: { id: CheckId; label: string; about: string; icon: IconName }[] = [
   { id: "rules", label: "Your rules", about: "Swaps words for your preferred wording.", icon: "bookLetter" },
+  { id: "grammar", label: "Grammar", about: "Agreement, its and it’s, a and an, could of, and other slips.", icon: "grammarError" },
   { id: "hyphenation", label: "Hyphenation", about: "The same word hyphenated, spaced or joined (e-mail, email).", icon: "continuous" },
   { id: "capitalisation", label: "Capitalisation", about: "The same word with and without a capital (Board, board).", icon: "changeCase" },
   { id: "abbreviations", label: "Abbreviations", about: "Abbreviations written more than one way (U.K., UK).", icon: "uppercase" },

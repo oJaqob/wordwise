@@ -2,6 +2,7 @@ import { check, listAbbreviations, type CheckId, type Issue, type Occurrence, ty
 import { DemoHost } from "./host/demo";
 import { StaleError, type DocumentHost } from "./host/types";
 import { WordHost } from "./host/word";
+import { grammarIssues } from "./grammar";
 import { DEFAULTS, loadIgnored, loadLog, loadSettings, parseRules, saveIgnored, saveLog, saveSettings, type LogEntry } from "./store";
 import { CHECKS, partName } from "./ui/checks";
 import { hydrateIcons, icon, type IconName } from "./ui/icons";
@@ -120,7 +121,15 @@ async function scan({ loading = false } = {}) {
   }
   try {
     paras = await host.read();
-    issues = check(paras, settings).filter((i) => !ignored.includes(i.key));
+    const found = check(paras, settings);
+    if (settings.enabled.grammar) {
+      try {
+        found.push(...(await grammarIssues(paras, settings)));
+      } catch {
+        toast("Grammar couldn't be checked this time. The other checks still ran.", { icon: "warning", id: "grammar" });
+      }
+    }
+    issues = found.filter((i) => !ignored.includes(i.key)).sort((a, b) => Number(a.maybe) - Number(b.maybe));
   } finally {
     $("loading").hidden = true;
   }

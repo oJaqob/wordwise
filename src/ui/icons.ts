@@ -38,6 +38,7 @@ import uppercase from "@fluentui/svg-icons/icons/text_case_uppercase_20_regular.
 import changeCase from "@fluentui/svg-icons/icons/text_change_case_20_regular.svg?raw";
 import continuous from "@fluentui/svg-icons/icons/text_continuous_20_regular.svg?raw";
 import editStyle from "@fluentui/svg-icons/icons/text_edit_style_20_regular.svg?raw";
+import grammarError from "@fluentui/svg-icons/icons/text_grammar_error_20_regular.svg?raw";
 import grammar from "@fluentui/svg-icons/icons/text_grammar_checkmark_20_regular.svg?raw";
 import heading from "@fluentui/svg-icons/icons/text_header_1_20_regular.svg?raw";
 import italic from "@fluentui/svg-icons/icons/text_italic_20_regular.svg?raw";
@@ -51,7 +52,7 @@ import historySmall from "@fluentui/svg-icons/icons/history_20_regular.svg?raw";
 const ICONS = {
   add, export: exportIcon, import: importIcon, arrow, bookLetter, done, checkmark, chevron, clock, comment, trash, dismiss,
   footer, header, table, eyeOff, history, historySmall, image, info, lightbulb, dash, lock, note, noteEdit, documentSearch,
-  desktop, moon, sun, settings, spacebar, table2, bullets, uppercase, changeCase, continuous, editStyle, grammar, heading, italic,
+  desktop, moon, sun, settings, spacebar, table2, bullets, uppercase, changeCase, continuous, editStyle, grammar, grammarError, heading, italic,
   period, proofing, quote, textbox, warning,
 };
 export type IconName = keyof typeof ICONS;

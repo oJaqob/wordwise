@@ -16,6 +16,7 @@
     "@fluentui/svg-icons": "1.1.348",
     "@tailwindcss/vite": "4.3.5",
     "@types/office-js": "^1.0.618",
+    "harper.js": "3.2.0",
     "office-addin-manifest": "^3.0.1",
     "tailwindcss": "4.3.5",
     "typescript": "^7.1.2",

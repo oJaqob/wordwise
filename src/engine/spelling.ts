@@ -107,15 +107,24 @@ function endings(paras: Para[]): Issue[] {
 /** Pairs where one form is also correct in the other variety (a check, a program, to meter), so one of them alone says nothing. */
 const SHARED = new Set(["cheque", "tyre", "programme", "metre", "dialogue", "analogue", "towards", "whilst", "amongst"]);
 
-/** A spelling from the other variety in a document that is otherwise British or American. */
-function loneVariants(paras: Para[]): Issue[] {
+function varieties(paras: Para[]) {
   const hits = (w: string) => find(paras, new RegExp(word(w), "giu")).map((h) => h.occ);
   const pairs = UK_US.filter(([uk]) => !SHARED.has(uk)).map(([uk, us]) => ({ uk, us, ukHits: hits(uk), usHits: hits(us) }));
   const { ise, ize } = endingHits(paras);
   const ukScore = pairs.reduce((n, p) => n + p.ukHits.length, ise.length);
   const usScore = pairs.reduce((n, p) => n + p.usHits.length, ize.length);
-  const british = ukScore >= 2 && usScore * 3 <= ukScore;
-  const american = usScore >= 2 && ukScore * 3 <= usScore;
+  return { pairs, british: ukScore >= 2 && usScore * 3 <= ukScore, american: usScore >= 2 && ukScore * 3 <= usScore };
+}
+
+/** Which spelling the document mostly uses, when it clearly leans one way. */
+export function spellingVariety(paras: Para[]): "british" | "american" | undefined {
+  const { british, american } = varieties(paras);
+  return british ? "british" : american ? "american" : undefined;
+}
+
+/** A spelling from the other variety in a document that is otherwise British or American. */
+function loneVariants(paras: Para[]): Issue[] {
+  const { pairs, british, american } = varieties(paras);
   if (!british && !american) return [];
   return pairs.flatMap(({ uk, us, ukHits, usHits }) => {
     const lone = british ? usHits : ukHits;

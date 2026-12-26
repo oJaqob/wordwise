@@ -1,4 +1,5 @@
 export type CheckId =
+  | "grammar"
   | "hyphenation"
   | "dashes"
   | "spelling"
