@@ -7,7 +7,9 @@ export interface Settings extends CheckConfig {
   autoSeconds: number;
 }
 
-const KEY = "samewise.settings";
+const KEY = "wordwise.settings";
+/** The app was called Samewise: what it saved under that name is still read, so nothing is lost. */
+const legacy = (key: string) => key.replace(/^wordwise\./, "samewise.");
 
 export const DEFAULTS: Settings = {
   enabled: { hyphenation: true, capitalisation: true, abbreviations: true, tense: true, rules: true, dashes: true, spelling: true, style: true, punctuation: true, headings: true, lists: true, tables: true, captions: true, formatting: true, draft: true, spaces: true },
@@ -23,7 +25,7 @@ export const DEFAULTS: Settings = {
 
 const read = <T>(key: string, fallback: T): T => {
   try {
-    return JSON.parse(localStorage.getItem(key) ?? "null") ?? fallback;
+    return JSON.parse(localStorage.getItem(key) ?? localStorage.getItem(legacy(key)) ?? "null") ?? fallback;
   } catch {
     return fallback;
   }
@@ -31,6 +33,7 @@ const read = <T>(key: string, fallback: T): T => {
 const write = (key: string, value: unknown) => {
   try {
     localStorage.setItem(key, JSON.stringify(value));
+    localStorage.removeItem(legacy(key));
     return true;
   } catch {
     return false;
@@ -48,11 +51,12 @@ export const saveSettings = (settings: Settings): boolean => write(KEY, settings
 
 /** Word keeps a document's own settings inside the file; outside Word there is no document. */
 const documentSettings = () => (typeof Office !== "undefined" ? Office.context?.document?.settings : undefined);
-const IGNORED = "samewise.ignored";
+const IGNORED = "wordwise.ignored";
 
 /** Ignored issues belong to the document they were ignored in, and travel with it. */
 export function loadIgnored(): string[] {
-  const inDocument = documentSettings()?.get(IGNORED);
+  const store = documentSettings();
+  const inDocument = store?.get(IGNORED) ?? store?.get(legacy(IGNORED));
   return Array.isArray(inDocument) ? inDocument : documentSettings() ? [] : read(IGNORED, []);
 }
 
@@ -73,7 +77,7 @@ export interface LogEntry {
   to: string;
   where?: string;
 }
-const LOG = "samewise.log";
+const LOG = "wordwise.log";
 const LOG_LIMIT = 500;
 
 export const loadLog = (): LogEntry[] => read<LogEntry[]>(LOG, []);

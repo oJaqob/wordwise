@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULTS, loadIgnored, loadLog, loadSettings, saveIgnored, saveLog, type LogEntry } from "../src/store";
+import { DEFAULTS, loadIgnored, loadLog, loadSettings, saveIgnored, saveLog, saveSettings, type LogEntry } from "../src/store";
 
 function fakeStorage() {
   const items = new Map<string, string>();
   return {
     getItem: (key: string) => items.get(key) ?? null,
     setItem: (key: string, value: string) => void items.set(key, value),
+    removeItem: (key: string) => void items.delete(key),
   };
 }
 
@@ -16,15 +17,23 @@ beforeEach(() => {
 
 describe("settings", () => {
   it("drops ignored issues saved by older versions, which now live in each document", () => {
-    localStorage.setItem("samewise.settings", JSON.stringify({ ignored: ["a"], track: true }));
+    localStorage.setItem("wordwise.settings", JSON.stringify({ ignored: ["a"], track: true }));
     const settings = loadSettings();
     expect(settings).not.toHaveProperty("ignored");
     expect(settings.track).toBe(true);
     expect(settings.keepQuotes).toBe(DEFAULTS.keepQuotes);
   });
 
+  it("keeps settings saved under the old name, and moves them on the next save", () => {
+    localStorage.setItem("samewise.settings", JSON.stringify({ track: true }));
+    expect(loadSettings().track).toBe(true);
+    saveSettings({ ...loadSettings(), auto: true });
+    expect(localStorage.getItem("samewise.settings")).toBeNull();
+    expect(loadSettings()).toMatchObject({ track: true, auto: true });
+  });
+
   it("falls back to the defaults when the saved settings are unreadable", () => {
-    localStorage.setItem("samewise.settings", "{not json");
+    localStorage.setItem("wordwise.settings", "{not json");
     expect(loadSettings()).toEqual(DEFAULTS);
   });
 });
@@ -52,11 +61,16 @@ describe("ignored issues", () => {
     vi.stubGlobal("Office", { context: { document: { settings } }, AsyncResultStatus: { Succeeded: "succeeded" } });
     expect(await saveIgnored(["x"])).toBe(true);
     expect(loadIgnored()).toEqual(["x"]);
-    expect(localStorage.getItem("samewise.ignored")).toBeNull();
+    expect(localStorage.getItem("wordwise.ignored")).toBeNull();
+  });
+
+  it("read a document's list saved under the old name", () => {
+    vi.stubGlobal("Office", { context: { document: { settings: { get: (k: string) => (k === "samewise.ignored" ? ["kept"] : undefined) } } } });
+    expect(loadIgnored()).toEqual(["kept"]);
   });
 
   it("start empty for a document that has none, even if this device has old ones", () => {
-    localStorage.setItem("samewise.ignored", JSON.stringify(["old"]));
+    localStorage.setItem("wordwise.ignored", JSON.stringify(["old"]));
     vi.stubGlobal("Office", { context: { document: { settings: { get: () => undefined } } } });
     expect(loadIgnored()).toEqual([]);
   });
