@@ -1,0 +1,37 @@
+# Wordwise
+
+A Word add-in that checks a document for inconsistencies (hyphenation, capitalisation, abbreviations, punctuation, numbers, spelling variety) and applies the user's own wording rules. It is a consistency checker, not a grammar checker, so missing words are out of scope.
+
+## Commands
+
+- `pnpm dev`: the panel in a browser, with sample text instead of Word.
+- `pnpm test`: Vitest.
+- `pnpm typecheck`: `tsc --noEmit`.
+- `pnpm build`: typecheck, Vite build, then the manifest. `BASE_URL=https://... ` sets the address written into the manifest.
+
+Run `pnpm typecheck` and `pnpm test` before finishing a change.
+
+## Layout
+
+- `src/engine/`: the checks. Plain functions from paragraphs to `Issue[]`, with no knowledge of Word. `index.ts` wires them up.
+- `src/host/word.ts`: reads, selects and replaces text in Word. `demo.ts` stands in for it in a browser.
+- `src/ui/`: icons (Fluent System Icons, inline SVG via `?raw`) and the name and description of each check in `checks.ts`.
+- `taskpane.html`: all of the panel's markup, including templates. `src/main.ts` fills them in.
+- `src/store.ts`: settings, ignored issues and the change log. Keys start `wordwise.`; the old `samewise.` keys are still read.
+- `test/`: engine, store and Word host tests.
+
+To add a check: write a function returning `Issue[]`, call it in `src/engine/index.ts`, add its name to `CheckId` and to `CHECKS` in `src/ui/checks.ts`, and add tests in `test/engine.test.ts`.
+
+## Rules for this repo
+
+- Document text is private. Never write it to disk, logs or tests with real content, and never send it anywhere.
+- The "abbreviation never defined" check was removed on purpose. Don't re-add it without asking.
+- Vanilla TypeScript, Tailwind v4. No framework.
+- Flat UI: hairline borders, no decorative gradients, shadows only on things that float. Inputs are 16px on mobile. Numbers use tabular figures. Custom controls only, never native dialogs.
+- Use Conventional Commits. Bump the version by hand in `package.json` once per release, in a `chore(release): vX.Y.Z` commit, then tag it.
+- Check a dependency's licence before adding it, and record it in `THIRD-PARTY.md`.
+- Secrets never go in the repo.
+
+## Hosting
+
+Docker image served by nginx, built with `BASE_URL`. Word loads add-ins over HTTPS only.

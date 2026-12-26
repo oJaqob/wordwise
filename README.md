@@ -35,7 +35,7 @@ The button is on the Review tab. Changes you deploy later appear when the panel 
 - `src/host/word.ts`: reads, selects and replaces text in Word. `demo.ts` stands in for it in a browser.
 - `src/engine/quotes.ts`: masks quoted words so wording checks leave what someone said as written.
 - `taskpane.html`: all of the panel's structure, including templates for repeated parts. `src/main.ts` fills them in.
-- `src/ui/`: the icons (Fluent System Icons, MIT) and the name, description and icon of each check.
+- `src/ui/`: the icons (Fluent System Icons, MIT; see `THIRD-PARTY.md`) and the name, description and icon of each check.
 - `src/style.css`: Tailwind v4 theme tokens and the handful of shared component classes.
 
 To add a check, write a function that returns `Issue[]`, call it in `src/engine/index.ts`, and add its name to `CheckId` and to `CHECKS` in `src/ui/checks.ts`.
@@ -52,3 +52,7 @@ Rules files are JSON:
 - A table of contents isn't checked, and Wordwise can't refresh it: after a heading changes, update it from References > Update Table.
 - Written for English.
 - Settings, your rules and the change log are kept per device. Ignored issues are saved in the document.
+
+## Licence
+
+MIT, see `LICENSE.md`. Third-party licences are in `THIRD-PARTY.md`. The Wordwise name and logo are not covered by it.
