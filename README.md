@@ -4,8 +4,8 @@ A Word add-in that finds inconsistent hyphenation, capitalisation and abbreviati
 
 ## Try the panel without Word
 
-    npm install
-    npm run dev
+    pnpm install
+    pnpm dev
 
 Open `http://<your server>:3000/taskpane.html`. Outside Word it uses sample text.
 
@@ -15,9 +15,9 @@ Word only loads add-ins over HTTPS. Deploy the `Dockerfile` (it serves on port 8
 
     BASE_URL=https://samewise.yourdomain.com
 
-The build puts that address in the manifest, at `https://samewise.yourdomain.com/manifest.xml`. Without Docker, run `BASE_URL=https://... npm run build` and serve `dist/`.
+The build puts that address in the manifest, at `https://samewise.yourdomain.com/manifest.xml`. Without Docker, run `BASE_URL=https://... pnpm build` and serve `dist/`.
 
-Check the manifest with `npm run validate` after building. This uses Microsoft's online service.
+Check the manifest with `pnpm validate` after building. This uses Microsoft's online service.
 
 ## Add it to Word
 
@@ -33,9 +33,12 @@ The button is on the Review tab. Changes you deploy later appear when the panel 
 
 - `src/engine/`: the checks. Plain functions from paragraphs to issues, with no knowledge of Word.
 - `src/host/word.ts`: reads, selects and replaces text in Word. `demo.ts` stands in for it in a browser.
+- `src/engine/quotes.ts`: masks quoted words so wording checks leave what someone said as written.
 - `taskpane.html`: all of the panel's structure, including templates for repeated parts. `src/main.ts` fills them in.
+- `src/ui/`: the icons (Fluent System Icons, MIT) and the name, description and icon of each check.
+- `src/style.css`: Tailwind v4 theme tokens and the handful of shared component classes.
 
-To add a check, write a function that returns `Issue[]`, call it in `src/engine/index.ts`, and add its name to `CheckId`, `GROUPS` and the settings page.
+To add a check, write a function that returns `Issue[]`, call it in `src/engine/index.ts`, and add its name to `CheckId` and to `CHECKS` in `src/ui/checks.ts`.
 
 Rules files are JSON:
 
@@ -44,6 +47,8 @@ Rules files are JSON:
 ## Limits
 
 - Needs Word on the web or Microsoft 365 (WordApi 1.4).
-- Checks the main text and tables, not headers, footers, footnotes, comments or text boxes.
+- Footnotes and endnotes need WordApi 1.5. Text boxes are only read in Word for Windows and Mac (WordApiDesktop 1.2).
+- Resolved comments are skipped.
+- A table of contents isn't checked, and Samewise can't refresh it: after a heading changes, update it from References > Update Table.
 - Written for English.
-- Settings and ignored issues are kept per device.
+- Settings, your rules and the change log are kept per device. Ignored issues are saved in the document.
