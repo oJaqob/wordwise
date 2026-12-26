@@ -21,6 +21,7 @@ function fakeWord(paragraphs: Run[][], parts: Parts = {}) {
     inlinePictures: { load() {}, items: [] as unknown[] },
     font: { load() {}, italic: false, subscript: false, superscript: false, highlightColor: null as string | null },
     getTextRanges: (): any => ({ load() {}, items: [] }),
+    getOoxml: () => ({ value: "" }),
     getReviewedText: () => ({ value: live(runs) }),
     search(text: string) {
       if (text.length > 255) throw new Error("SearchStringInvalid");
@@ -143,6 +144,14 @@ it("notes a figure that has no alt text", async () => {
   word.items[1].inlinePictures.items = [{ width: 300, height: 200, altTextDescription: "A bar chart" }];
   const read = await new WordHost().read();
   expect(read.map((p) => p.noAlt)).toEqual([1, undefined]);
+});
+
+it("does not ask for alt text on a picture marked decorative", async () => {
+  const word = fakeWord([[{ text: "" }], [{ text: "" }]]);
+  for (const item of word.items) item.inlinePictures.items = [{ width: 300, height: 200, altTextDescription: "" }];
+  word.items[0].getOoxml = () => ({ value: '<wp:docPr id="1" name="Picture 1"><a:extLst><a:ext><a16:decorative xmlns:a16="http://schemas.microsoft.com/office/drawing/2017/decorative" val="1"/></a:ext></a:extLst></wp:docPr>' });
+  const read = await new WordHost().read();
+  expect(read.map((p) => p.noAlt)).toEqual([undefined, 1]);
 });
 
 it("selects a paragraph longer than Word's search limit", async () => {

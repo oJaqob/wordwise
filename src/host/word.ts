@@ -24,6 +24,8 @@ const TOC_FIELD = /\u0013[^\u0014\u0015]*\bTOC\b|HYPERLINK \\l "?_Toc[^]*PAGEREF
 const PAGE_LEADER = /\t\s*(\d+|[ivxlc]+)\s*$/i;
 export const isContents = (style: string, name: string, raw: string) =>
   CONTENTS.test(style) || CONTENTS.test(name) || TOC_FIELD.test(raw) || PAGE_LEADER.test(visibleText(raw));
+/** Word records "mark as decorative" as this extension on the picture's properties. */
+const DECORATIVE = /<a16:decorative\b[^>]*\bval="(?:1|true)"/g;
 /** Block quotations are someone else's words, so they are left as written. */
 const QUOTE = /^(intense ?)?quot(e|ation)$|^block ?(quote|quotation|text)$/i;
 /** Some Word builds wrap a title in angle brackets; the page doesn't show them. */
@@ -165,6 +167,9 @@ export class WordHost implements DocumentHost {
       });
       const ranges = new Map(mixed.map((i) => [i, items[i].getTextRanges([" "], true)]));
       ranges.forEach((r) => r.load("items/text,items/font/italic,items/font/subscript,items/font/superscript,items/font/highlightColor"));
+      // A picture marked decorative needs no alt text. Word's API doesn't expose the flag, so read it from the markup of pictures that have none.
+      const undescribed = (i: number) => pictures[i].items.filter((pic) => pic.width >= MIN_FIGURE && pic.height >= MIN_FIGURE && !pic.altTextDescription?.trim()).length;
+      const markup = new Map(items.flatMap((p, i) => (undescribed(i) ? [[i, p.getOoxml()] as const] : [])));
       await context.sync();
 
 
@@ -218,8 +223,8 @@ export class WordHost implements DocumentHost {
         // Rules, bullets and spacer images are pictures to Word but not figures to a reader.
         const figures = pictures[i].items.filter((pic) => pic.width >= MIN_FIGURE && pic.height >= MIN_FIGURE).length;
         if (figures) para.pictures = figures;
-        const bare = pictures[i].items.filter((pic) => pic.width >= MIN_FIGURE && pic.height >= MIN_FIGURE && !pic.altTextDescription?.trim()).length;
-        if (bare) para.noAlt = bare;
+        const bare = undescribed(i) - (markup.get(i)?.value.match(DECORATIVE) ?? []).length;
+        if (bare > 0) para.noAlt = bare;
         const found = ranges.get(i);
         if (found) para.runs = runsOf(texts[i].value, found.items);
         return para;
