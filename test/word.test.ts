@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { StaleError } from "../src/host/types";
-import { visibleText, WordHost } from "../src/host/word";
+import { isContents, visibleText, WordHost } from "../src/host/word";
 
 /**
  * A small imitation of the parts of Word that WordHost uses, including tracked deletions staying
@@ -216,5 +216,17 @@ describe("beyond the main text", () => {
     await host.read();
     await host.select({ para: 1, start: 4, end: 10, text: "e-mail", nth: 0 });
     expect(word.doc.selected).toBe("comment:Use e-mail?");
+  });
+});
+
+describe("contents entries", () => {
+  it("recognises an entry by its fields and page number when its style gives nothing away", () => {
+    const entry = "\u0013 HYPERLINK \\l \"_Toc1\" \u00141\tDisrespect\t\u0013 PAGEREF _Toc1 \\h \u00143\u0015\u0015";
+    expect(isContents("Normal", "Normal", entry)).toBe(true);
+    expect(isContents("Normal", "Normal", "1\tDisrespect and boundaries\t3")).toBe(true);
+  });
+  it("does not mistake a sentence with a cross-reference for one", () => {
+    expect(isContents("Normal", "Normal", "See page \u0013 PAGEREF _Toc1 \\h \u0014 3\u0015 for more.")).toBe(false);
+    expect(isContents("Normal", "Normal", "Plain prose.")).toBe(false);
   });
 });

@@ -18,7 +18,12 @@ export function visibleText(text: string): string {
 }
 
 /** Contents, figure lists, authorities and indexes repeat text from elsewhere. Custom styles only show up by name. */
-const CONTENTS = /^(toc|table ?of ?(contents|figures|authorities)|toa ?heading|index ?\d)/i;
+const CONTENTS = /^(toc|contents? ?\d|table ?of ?(contents|figures|authorities)|toa ?heading|index ?\d)/i;
+/** A contents entry is a link to a heading followed by a tab and its page number, whatever style it has been given. */
+const TOC_FIELD = /\u0013[^\u0014\u0015]*\bTOC\b|HYPERLINK \\l "?_Toc[^]*PAGEREF _Toc/;
+const PAGE_LEADER = /\t\s*(\d+|[ivxlc]+)\s*$/i;
+export const isContents = (style: string, name: string, raw: string) =>
+  CONTENTS.test(style) || CONTENTS.test(name) || TOC_FIELD.test(raw) || PAGE_LEADER.test(visibleText(raw));
 /** Block quotations are someone else's words, so they are left as written. */
 const QUOTE = /^(intense ?)?quot(e|ation)$|^block ?(quote|quotation|text)$/i;
 /** Some Word builds wrap a title in angle brackets; the page doesn't show them. */
@@ -190,7 +195,7 @@ export class WordHost implements DocumentHost {
         const heading = /^(heading|title)/i.test(style);
         const level = /^heading(\d)/i.exec(style)?.[1];
         // Keep a contents entry's place but check nothing in it.
-        const contents = CONTENTS.test(style) || CONTENTS.test(p.style);
+        const contents = isContents(style, p.style, texts[i].value);
         const para: Para = {
           text: contents ? "" : shown(visibleText(texts[i].value), heading),
           heading,
@@ -238,7 +243,7 @@ export class WordHost implements DocumentHost {
         add(source, values, (text, i) => {
           const style = String(found.items[i].styleBuiltIn);
           const name = found.items[i].style;
-          if (CONTENTS.test(style) || CONTENTS.test(name)) return { text: "", contents: true };
+          if (isContents(style, name, text)) return { text: "", contents: true };
           return { text: noteText(text), ...((QUOTE.test(style) || QUOTE.test(name)) && { quote: true }) };
         });
       });
