@@ -48,9 +48,13 @@ describe("phrasal verbs and their nouns", () => {
 describe("tense", () => {
   const past = "I told him I was upset. He said he understood. She felt sorry. They left early. ";
   it("flags a present-tense sentence in a past-tense paragraph", () => {
-    const [i] = run("tense", [past + "I feel it is rude."]);
+    const [i] = run("tense", [past + "He says it is rude."]);
     expect(i.title).toBe("Mostly past tense, but a sentence is present");
-    expect(i.occurrences.map((o) => o.text)).toEqual(["feel"]);
+    expect(i.occurrences.map((o) => o.text)).toEqual(["says"]);
+  });
+  it("leaves a first-person opinion alone in a past-tense paragraph", () => {
+    expect(run("tense", [past + "I do not feel as though this was aimed at me."])).toEqual([]);
+    expect(run("tense", [past + "I don’t think it matters."])).toEqual([]);
   });
   it("flags a past-tense sentence in a present-tense paragraph", () => {
     const [i] = run("tense", ["I think he is wrong. She says it is fine. They want it done. He told me no."]);

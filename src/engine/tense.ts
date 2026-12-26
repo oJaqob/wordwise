@@ -36,6 +36,9 @@ const NOT_PAST = new Set(
   "need indeed hundred speed feed seed breed sacred naked wicked beloved red bed shed embed proceed exceed succeed creed weed bleed hatred kindred".split(" "),
 );
 
+/** "I feel", "I do not think": the writer's view now, which is correctly present tense in any story. */
+const OPINION = /\bI\s+(?:(?:do|don['’]?t|not|also|really|still|just|always|never)\s+)*(?:feel|think|believe|know|want|hope|wonder|suppose|guess|understand|worry|doubt|agree|see|mean)\b/i;
+
 /** Blanks out quoted speech without moving anything else. */
 const unquote = (text: string) =>
   text.replace(/“[^”]*”|"[^"]*"|‘[^’]*’(?=\W|$)/g, (m) => " ".repeat(m.length));
@@ -78,7 +81,7 @@ export function checkTense(paras: Para[]): Issue[] {
     const text = unquote(para.text);
     const classified: { tense: Tense; token: Token }[] = [];
     for (const m of text.matchAll(/[^.!?\n]+[.!?]*/g)) {
-      if (!/\p{L}/u.test(m[0])) continue;
+      if (!/\p{L}/u.test(m[0]) || OPINION.test(m[0])) continue;
       const tokens = tokenise(m[0]).map((t) => ({ ...t, start: t.start + m.index, end: t.end + m.index }));
       const found = markers(tokens);
       if (!found?.length) continue;
