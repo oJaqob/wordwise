@@ -543,7 +543,12 @@ describe("contractions in a formal document", () => {
     const t = [formal, "I can’t come and he’s late and they’re away."];
     const issue = run("spelling", t).find((i) => i.key === "spelling:contraction-register")!;
     expect(issue.occurrences.map((o) => o.text)).toEqual(["can’t", "he’s", "they’re"]);
-    expect(await fixed(t, issue, "Write them out (do not)")).toEqual([formal, "I cannot come and he’s late and they are away."]);
+    expect(await fixed(t, issue, "Write them out (do not)")).toEqual([formal, "I cannot come and he is late and they are away."]);
+  });
+  it("reads ’s and ’d from the next word", async () => {
+    const t = [formal + formal, "He’s got a cat. She’s paying. We think he’d been there, and she’d cheated, but he’d leave."];
+    const issue = run("spelling", t).find((i) => i.key === "spelling:contraction-register")!;
+    expect(await fixed(t, issue, "Write them out (do not)")).toEqual([formal + formal, "He has got a cat. She is paying. We think he had been there, and she had cheated, but he would leave."]);
   });
   it("says nothing when contractions are the norm or the pair check already has them", () => {
     expect(run("spelling", ["We don’t agree. They didn’t reply. It isn’t clear. You mustn’t go. I do not mind."]).filter((i) => i.key === "spelling:contraction-register")).toEqual([]);

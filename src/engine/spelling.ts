@@ -145,14 +145,28 @@ function loneVariants(paras: Para[]): Issue[] {
   });
 }
 
-/** What a contraction stands for, or null where it could be more than one thing (he’s, I’d). */
-function expand(t: string): string | null {
+/** Words after ’s that show it stands for "has" (he’s got, she’s been); otherwise it is "is". */
+const HAS_NEXT = /^\s+(?:got|gotten|been|had|done|become|made|taken|seen|never|already|just)(?![\p{L}])/iu;
+/** Words after ’d that show it stands for "had" (he’d been, she’d cheated); otherwise it is "would". */
+const HAD_NEXT = /^\s+(?:been|had|gone|done|seen|taken|better|already|never|\p{L}+ed)(?![\p{L}])/iu;
+
+/**
+ * What a contraction stands for, or null where it could be more than one thing and nothing around it says which.
+ * `after` is the text that follows it; ’s and ’d are read from the next word.
+ */
+function expand(t: string, after = ""): string | null {
   const low = t.toLowerCase().replace("'", "’");
   if (low === "can’t") return adaptCase(t, "cannot");
   if (low === "won’t") return adaptCase(t, "will not");
   if (low === "shan’t") return adaptCase(t, "shall not");
   const not = /^(\p{L}+)n’t$/u.exec(low);
   if (not) return not[1] === "ai" ? null : `${t.slice(0, not[1].length)} not`;
+  const pronoun = /^(\p{L}+)’([sd])$/u.exec(low);
+  if (pronoun) {
+    const stem = t.slice(0, pronoun[1].length);
+    if (pronoun[2] === "s") return `${stem} ${HAS_NEXT.test(after) ? "has" : "is"}`;
+    return `${stem} ${HAD_NEXT.test(after) ? "had" : "would"}`;
+  }
   const rest = /^(\p{L}+)’(re|ve|ll|m)$/u.exec(low);
   return rest ? t.slice(0, rest[1].length) + { re: " are", ve: " have", ll: " will", m: " am" }[rest[2]] : null;
 }
@@ -168,7 +182,7 @@ function looseContractions(paras: Para[], taken: Set<string>): Issue[] {
     .filter((o) => !taken.has(`${o.para}:${o.start}`));
   if (spelt < 4 || !loose.length || loose.length > spelt) return [];
   const replacements = loose.flatMap((at) => {
-    const full = expand(at.text);
+    const full = expand(at.text, paras[at.para].text.slice(at.end));
     return full ? [{ at, with: full }] : [];
   });
   return [
@@ -176,7 +190,7 @@ function looseContractions(paras: Para[], taken: Set<string>): Issue[] {
       key: "spelling:contraction-register",
       check: "spelling",
       title: "Contractions in a document that spells them out",
-      note: "Most of the document writes “do not”, so “don’t” stands out. “he’s” and “I’d” need rewording by hand.",
+      note: "Most of the document writes “do not”, so “don’t” stands out. “he’s” and “I’d” are written out as “is”, “has”, “would” or “had” from the word after them, so check those.",
       maybe: true,
       occurrences: loose,
       options: replacements.length ? [{ label: "Write them out (do not)", count: 0, replacements }] : [],

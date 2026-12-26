@@ -62,6 +62,10 @@ export async function checkGrammar(paras: Para[], linter: Pick<Linter, "lint">, 
     const fixes = suggestions(lint, at.text);
     // Harper reads "overheard" as a bare verb ("over" + "heard") and says it clashes with its pronoun, with no fix to offer.
     if (kind === "Agreement" && !fixes.length && /^overheard$/i.test(at.text)) continue;
+    const after = paras[para].text.slice(at.end);
+    // "A&E" is a name, not the article "a", and "ss." before a number is the abbreviation for "sections".
+    if (/^A$/.test(at.text) && after.startsWith("&")) continue;
+    if (/^ss$/i.test(at.text) && /^\.\s*\d/.test(after)) continue;
     const key = `grammar:${kind}:${at.text.toLowerCase()}:${fixes.map((f) => f.with.toLowerCase()).join("|")}`;
     const group = groups.get(key) ?? { kind, message: tidy(lint.message()), found: [] };
     group.found.push({ at, fixes });
