@@ -1,4 +1,4 @@
-import { find, formOptions } from "./text";
+import { find, formOptions, occurrence } from "./text";
 import type { CheckConfig, Issue, Occurrence, Para } from "./types";
 
 /** Lists such as “red, green, and blue”: with or without the comma before the last item. */
@@ -110,6 +110,41 @@ function quoteMarks(paras: Para[]): Issue[] {
   ];
 }
 
+/** Full stops and commas that sit inside a closing quotation mark (“yes,”) or outside it (“yes”,). */
+function quotePlacement(paras: Para[]): Issue[] {
+  const closes = (o: Occurrence, at: number) => /[”]/.test(paras[o.para].text[at]) || (paras[o.para].text[at] === '"' && curly(paras[o.para].text, at) === "”");
+  const inside = find(paras, /(?<!\.)[.,](?=["”])/g).map((h) => h.occ).filter((o) => closes(o, o.end));
+  const outside = find(paras, /(?<=["”])[.,](?!\.)/g).map((h) => h.occ).filter((o) => closes(o, o.start - 1));
+  if (!inside.length || !outside.length) return [];
+  const wanted = inside.length >= outside.length ? "inside" : "outside";
+  const wrong = wanted === "inside" ? outside : inside;
+  const pair = (at: Occurrence) => {
+    const text = paras[at.para].text;
+    return wanted === "inside"
+      ? { at: { ...at, start: at.start - 1, nth: occurrence(paras, at.para, at.start - 1, at.end).nth }, with: at.text + text[at.start - 1] }
+      : { at: { ...at, end: at.end + 1, nth: occurrence(paras, at.para, at.start, at.end + 1).nth }, with: text[at.end] + at.text };
+  };
+  const replacements = wrong.map(pair);
+  return [
+    {
+      key: "punctuation:quote-placement",
+      check: "punctuation",
+      title: "Full stops and commas inside and outside quotation marks",
+      note: `Most are ${wanted} the quotation marks. A full stop can belong inside when the quotation is a whole sentence, so check each one.`,
+      maybe: true,
+      occurrences: [...inside, ...outside].map((at) => occurrence(paras, at.para, at.start - (outside.includes(at) ? 1 : 0), at.end + (inside.includes(at) ? 1 : 0))),
+      options: [
+        {
+          label: wanted === "inside" ? "Put them inside (“yes,”)" : "Put them outside (“yes”,)",
+          count: 0,
+          replacements,
+        },
+      ],
+    },
+  ];
+}
+
+export const checkQuotePlacement = quotePlacement;
 export const checkSerialComma = (paras: Para[], config: Pick<CheckConfig, "oxford">) => serialComma(paras, config.oxford);
 export const checkBrackets = brackets;
 export const checkQuoteMarks = quoteMarks;

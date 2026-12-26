@@ -7,7 +7,7 @@ import { checkFormatting } from "./formatting";
 import { checkHeadings } from "./headings";
 import { checkHyphenation } from "./hyphenation";
 import { checkLists } from "./lists";
-import { checkBrackets, checkQuoteMarks, checkSerialComma } from "./punctuation";
+import { checkBrackets, checkQuoteMarks, checkQuotePlacement, checkSerialComma } from "./punctuation";
 import { checkRules } from "./rules";
 import { checkNumbers } from "./numbers";
 import { checkSpelling } from "./spelling";
@@ -43,7 +43,7 @@ export function check(paras: Para[], config: CheckConfig): Issue[] {
     ...(on.dashes ? checkDashes(sentences) : []),
     ...(on.spelling ? [...checkSpelling(prose), ...checkNumbers(sentences)] : []),
     ...(on.style ? checkStyle(prose) : []),
-    ...(on.punctuation ? [...checkSerialComma(sentences, config), ...checkBrackets(typeset), ...checkQuoteMarks(typeset)] : []),
+    ...(on.punctuation ? [...checkSerialComma(sentences, config), ...checkBrackets(typeset), ...checkQuoteMarks(typeset), ...checkQuotePlacement(typeset)] : []),
     ...(on.headings ? checkHeadings(body) : []),
     ...(on.lists ? checkLists(body) : []),
     ...(on.tables ? checkTables(body) : []),

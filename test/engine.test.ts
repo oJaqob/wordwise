@@ -563,3 +563,22 @@ describe("repeated words", () => {
     expect(run("spelling", ["She had had enough. I know that that is odd."]).filter((i) => i.key.startsWith("spelling:repeat"))).toEqual([]);
   });
 });
+
+describe("quote placement", () => {
+  const t = ["He said “yes,” then “no”. She wrote “maybe,” too."];
+  it("moves the minority full stop or comma to match the rest", async () => {
+    const [issue] = run("punctuation", t).filter((i) => i.key === "punctuation:quote-placement");
+    expect(issue.occurrences).toHaveLength(3);
+    expect(await fixed(t, issue, "Put them inside (“yes,”)")).toEqual(["He said “yes,” then “no.” She wrote “maybe,” too."]);
+  });
+  it("leaves a document that is consistent, and ellipses, alone", () => {
+    const keys = (texts: string[]) => run("punctuation", texts).map((i) => i.key);
+    expect(keys(["He said “yes,” then “no.” Done."])).not.toContain("punctuation:quote-placement");
+    expect(keys(["“Wait…” she said “and”, “well...”."])).not.toContain("punctuation:quote-placement");
+  });
+  it("handles straight quotes", async () => {
+    const s = ['He said "yes," then "no". She wrote "maybe," too.'];
+    const [issue] = run("punctuation", s).filter((i) => i.key === "punctuation:quote-placement");
+    expect(await fixed(s, issue, "Put them inside (“yes,”)")).toEqual(['He said "yes," then "no." She wrote "maybe," too.']);
+  });
+});

@@ -12,7 +12,7 @@ export const CHECKS: { id: CheckId; label: string; about: string; icon: IconName
   { id: "dashes", label: "Dashes and compounds", about: "Prefixes and compound numbers joined in different ways.", icon: "dash" },
   { id: "spelling", label: "Spelling", about: "British and American spellings, -ise and -ize, numbers as words or digits.", icon: "proofing" },
   { id: "style", label: "Style", about: "Decades, thousands, units and spacing written different ways.", icon: "editStyle" },
-  { id: "punctuation", label: "Punctuation", about: "Serial commas, and brackets or quotation marks left open.", icon: "period" },
+  { id: "punctuation", label: "Punctuation", about: "Serial commas, brackets or quotation marks left open, and full stops inside or outside quotes.", icon: "period" },
   { id: "headings", label: "Headings", about: "Headings in a mix of Title Case and Sentence case.", icon: "heading" },
   { id: "lists", label: "Lists", about: "List items with mixed capitals and full stops.", icon: "bullets" },
   { id: "tables", label: "Tables", about: "Table cells that end in different ways.", icon: "table2" },
