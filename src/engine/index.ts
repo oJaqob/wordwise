@@ -24,6 +24,11 @@ import type { CheckConfig, Issue, Occurrence, Para } from "./types";
 export function check(paras: Para[], config: CheckConfig): Issue[] {
   const on = config.enabled;
   const prose = config.keepQuotes === false ? paras : withoutQuotes(paras);
+  // Headers, footers, notes and comments are held to the same wording, but their layout is their own,
+  // and a comment is a note to the author, not printed text.
+  const blank = (skip: (p: Para) => boolean) => (paras.some(skip) ? paras.map((p) => (skip(p) ? { text: "" } : p)) : paras);
+  const body = blank((p) => !!p.part);
+  const printed = blank((p) => p.part?.kind === "comment");
   const issues = [
     ...(on.rules ? checkRules(prose, config.rules) : []),
     ...(on.hyphenation ? checkHyphenation(prose) : []),
@@ -33,14 +38,14 @@ export function check(paras: Para[], config: CheckConfig): Issue[] {
     ...(on.dashes ? checkDashes(prose) : []),
     ...(on.spelling ? checkSpelling(prose) : []),
     ...(on.style ? checkStyle(prose) : []),
-    ...(on.punctuation ? [...checkSerialComma(prose, config), ...checkBrackets(paras)] : []),
-    ...(on.headings ? checkHeadings(paras) : []),
-    ...(on.lists ? checkLists(paras) : []),
-    ...(on.tables ? checkTables(paras) : []),
-    ...(on.captions ? checkCaptions(paras) : []),
-    ...(on.formatting ? checkFormatting(paras) : []),
-    ...(on.draft ? checkDraft(paras) : []),
-    ...(on.spaces ? checkSpaces(paras) : []),
+    ...(on.punctuation ? [...checkSerialComma(prose, config), ...checkBrackets(printed)] : []),
+    ...(on.headings ? checkHeadings(body) : []),
+    ...(on.lists ? checkLists(body) : []),
+    ...(on.tables ? checkTables(body) : []),
+    ...(on.captions ? checkCaptions(body) : []),
+    ...(on.formatting ? checkFormatting(printed) : []),
+    ...(on.draft ? checkDraft(printed) : []),
+    ...(on.spaces ? checkSpaces(printed) : []),
   ];
   // Word finds a place by its text and how many times that text comes before it, quotations included.
   if (prose !== paras) {

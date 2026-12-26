@@ -42,7 +42,7 @@ function brackets(paras: Para[]): Issue[] {
       }
     }
     stack.filter((s) => s.ch !== "‘").forEach((s) => flag(s.at));
-    const straight = [...para.text].reduce<number[]>((a, c, i) => (c === '"' ? [...a, i] : a), []);
+    const straight = para.text.split("").reduce<number[]>((a, c, i) => (c === '"' ? [...a, i] : a), []);
     if (straight.length % 2) flag(straight[straight.length - 1]);
   });
   if (!open.length) return [];

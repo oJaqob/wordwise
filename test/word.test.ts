@@ -7,12 +7,15 @@ import { visibleText, WordHost } from "../src/host/word";
  * findable. It checks our logic; it can't prove how Word itself behaves.
  */
 type Run = { text: string; deleted?: boolean };
-function fakeWord(paragraphs: Run[][]) {
+type Parts = { headers?: Run[][][]; footnotes?: Run[][][]; comments?: { content: string; resolved?: boolean; replies?: string[] }[] };
+function fakeWord(paragraphs: Run[][], parts: Parts = {}) {
   const doc = { mode: "Off", selected: "", modes: [] as string[] };
   const live = (runs: Run[]) => runs.filter((r) => !r.deleted).map((r) => r.text).join("");
-  const items = paragraphs.map((runs) => ({
+  const edits: { run: Run; i: number; length: number; value: string }[] = [];
+  const collection = (paragraphs: Run[][]) => ({ load() {}, items: paragraphs.map((runs) => ({
     getRange: () => ({ select: () => (doc.selected = "paragraph") }),
     styleBuiltIn: "Normal",
+    style: "Normal",
     isListItem: false,
     tableNestingLevel: 0,
     inlinePictures: { load() {}, items: [] as unknown[] },
@@ -37,16 +40,34 @@ function fakeWord(paragraphs: Run[][]) {
       });
       return { load() {}, items: found };
     },
+  })) });
+  const body = collection(paragraphs);
+  const items = body.items;
+  // One section whose primary header holds each of `headers` in turn; other header types are empty.
+  const headers = (parts.headers ?? []).map(collection);
+  const empty = () => ({ paragraphs: collection([]) });
+  const sections = { load() {}, items: [{ getHeader: (type: string) => (type === "Primary" && headers[0] ? { paragraphs: headers[0] } : empty()), getFooter: empty }] };
+  const footnotes = { load() {}, items: (parts.footnotes ?? []).map((p) => ({ body: { paragraphs: collection(p) } })) };
+  const comments = (parts.comments ?? []).map((c) => ({
+    ...c,
+    getRange: () => ({ select: () => (doc.selected = `comment:${c.content}`) }),
+    replies: { load() {}, items: (c.replies ?? []).map((content) => ({ content })) },
   }));
-  const edits: { run: Run; i: number; length: number; value: string }[] = [];
   const context = {
-    document: { body: { paragraphs: { load() {}, items } }, load() {}, get changeTrackingMode() { return doc.mode; }, set changeTrackingMode(m) { doc.mode = m; } },
+    document: {
+      body: { paragraphs: body, footnotes, endnotes: { load() {}, items: [] }, getComments: () => ({ load() {}, items: comments }) },
+      sections,
+      load() {},
+      get changeTrackingMode() { return doc.mode; },
+      set changeTrackingMode(m) { doc.mode = m; },
+    },
     async sync() {
       for (const e of edits.splice(0).sort((a, b) => b.i - a.i)) e.run.text = e.run.text.slice(0, e.i) + e.value + e.run.text.slice(e.i + e.length);
     },
   };
   vi.stubGlobal("Word", { run: (job: any) => job(context) });
-  return { doc, items, text: () => paragraphs.map(live) };
+  vi.stubGlobal("Office", { context: { requirements: { isSetSupported: (set: string) => set === "WordApi" } } });
+  return { doc, items, comments, text: () => paragraphs.map(live), part: (p: Run[][]) => p.map(live) };
 }
 afterEach(() => vi.unstubAllGlobals());
 const at = (nth: number, text = "e-mail", para = 0) => ({ para, start: 0, end: 0, text, nth });
@@ -140,4 +161,52 @@ it("falls back to the paragraph when text can't be found exactly", async () => {
   await host.read();
   await host.select({ para: 0, start: 0, end: 1, text: "\u0001", nth: 0 });
   expect(word.doc.selected).toBe("paragraph");
+});
+
+describe("beyond the main text", () => {
+  it("reads headers once, footnotes and open comments, each labelled with its part", async () => {
+    fakeWord([[{ text: "Body e-mail." }]], {
+      headers: [[[{ text: "Draft e-mail policy" }]]],
+      footnotes: [[[{ text: "\u0002 See the email." }]]],
+      comments: [{ content: "Use e-mail?", replies: ["Yes, e-mail."] }, { content: "Done", resolved: true }],
+    });
+    const read = await new WordHost().read();
+    expect(read.map((p) => [p.text, p.part?.kind, p.part?.n])).toEqual([
+      ["Body e-mail.", undefined, undefined],
+      ["Draft e-mail policy", "header", 1],
+      [" See the email.", "footnote", 1],
+      ["Use e-mail?", "comment", 1],
+      ["Yes, e-mail.", "comment", 2],
+    ]);
+  });
+  it("changes words in a footnote and a comment reply", async () => {
+    const note = [[{ text: "See the e-mail." }]];
+    const word = fakeWord([[{ text: "Body." }]], { footnotes: [note], comments: [{ content: "Use e-mail?", replies: ["Yes, e-mail."] }] });
+    const host = new WordHost();
+    await host.read();
+    await host.replace(
+      [
+        { at: { para: 1, start: 8, end: 14, text: "e-mail", nth: 0 }, with: "email" },
+        { at: { para: 3, start: 5, end: 11, text: "e-mail", nth: 0 }, with: "email" },
+      ],
+      false,
+    );
+    expect(word.part(note)).toEqual(["See the email."]);
+    expect(word.comments[0].replies.items[0].content).toBe("Yes, email.");
+  });
+  it("changes nothing in a comment that was edited since the check", async () => {
+    const word = fakeWord([[{ text: "Body." }]], { comments: [{ content: "Use e-mail?" }] });
+    const host = new WordHost();
+    await host.read();
+    word.comments[0].content = "Use e-mail now?";
+    await expect(host.replace([{ at: { para: 1, start: 4, end: 10, text: "e-mail", nth: 0 }, with: "email" }], false)).rejects.toThrow(StaleError);
+    expect(word.comments[0].content).toBe("Use e-mail now?");
+  });
+  it("selects a comment's text when an issue is in the comment", async () => {
+    const word = fakeWord([[{ text: "Body." }]], { comments: [{ content: "Use e-mail?" }] });
+    const host = new WordHost();
+    await host.read();
+    await host.select({ para: 1, start: 4, end: 10, text: "e-mail", nth: 0 });
+    expect(word.doc.selected).toBe("comment:Use e-mail?");
+  });
 });

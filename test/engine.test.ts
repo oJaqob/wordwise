@@ -386,3 +386,14 @@ describe("number references", () => {
     expect(run("spelling", t)).toEqual([]);
   });
 });
+
+describe("headers, footers, notes and comments", () => {
+  it("holds a footnote to the document's wording", () => {
+    const issues = check([{ text: "Send an email." }, { text: "Send an email." }, { text: "Or an e-mail.", part: { kind: "footnote", n: 1 } }], { enabled: { hyphenation: true }, rules: [] });
+    expect(issues[0].occurrences.map((o) => o.para)).toEqual([0, 1, 2]);
+  });
+  it("leaves comments out of layout checks like doubled spaces", () => {
+    const issues = check([{ text: "Fine." }, { text: "Check  this", part: { kind: "comment", n: 1 } }], { enabled: { spaces: true }, rules: [] });
+    expect(issues).toEqual([]);
+  });
+});

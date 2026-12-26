@@ -1,4 +1,4 @@
-import type { Occurrence, Para, Replacement, Run } from "../engine";
+import type { Occurrence, Para, PartKind, Replacement, Run } from "../engine";
 import { StaleError, type DocumentHost } from "./types";
 
 /** `^` starts a special code in Word's search, so a literal one has to be doubled. */
@@ -17,10 +17,11 @@ export function visibleText(text: string): string {
   return out.replace(/[\u0013\u0014\u0015]/g, "");
 }
 
-/** Some Word builds wrap a title in angle brackets; the page doesn't show them. */
+/** Contents, figure lists, authorities and indexes repeat text from elsewhere. Custom styles only show up by name. */
 const CONTENTS = /^(toc|table ?of ?(contents|figures|authorities)|toa ?heading|index ?\d)/i;
 /** Block quotations are someone else's words, so they are left as written. */
 const QUOTE = /^(intense ?)?quot(e|ation)$|^block ?(quote|quotation|text)$/i;
+/** Some Word builds wrap a title in angle brackets; the page doesn't show them. */
 const shown = (text: string, heading: boolean) => (heading ? text.replace(/^(\s*)<([^<>]*)>(\s*)$/, "$1$2$3") : text);
 
 /** Places each word's formatting in the paragraph text, joining neighbours that share it. */
@@ -53,8 +54,74 @@ const MIN_FIGURE = 24;
 const MAX_SEARCH = 240;
 const splitEnds = (text: string) => (text.length > MAX_SEARCH ? [text.slice(0, MAX_SEARCH / 2), text.slice(-MAX_SEARCH / 2)] : [text]);
 
+type HeaderType = "Primary" | "FirstPage" | "EvenPages";
+/** Where a run of paragraphs lives, so it can be found again in a later Word.run. */
+type Source =
+  | { kind: "body" }
+  | { kind: "header" | "footer"; section: number; type: HeaderType }
+  | { kind: "footnote" | "endnote" | "textbox"; index: number }
+  | { kind: "comment"; index: number; reply?: number };
+/** A part of the document as last read: where its paragraphs start in the list the engine saw, and their text then. */
+type TextSource = Exclude<Source, { kind: "comment" }>;
+interface Block {
+  source: Source;
+  start: number;
+  raw: string[];
+}
+const HEADER_TYPES: HeaderType[] = ["Primary", "FirstPage", "EvenPages"];
+/** Footnote and endnote bodies begin with their reference mark, a control character. */
+const noteText = (text: string) => visibleText(text).replace(/[\u0001-\u0008]/g, "");
+
+const supports = (set: string, version: string) => typeof Office !== "undefined" && Office.context.requirements.isSetSupported(set, version);
+
+/** Queues loads for everything outside the main text that can hold words. Some parts need newer Word. */
+function containers(context: Word.RequestContext) {
+  const body = context.document.body;
+  const sections = context.document.sections;
+  sections.load("items");
+  const notes = supports("WordApi", "1.5");
+  const footnotes = notes ? body.footnotes : undefined;
+  const endnotes = notes ? body.endnotes : undefined;
+  footnotes?.load("items");
+  endnotes?.load("items");
+  const comments = supports("WordApi", "1.4") ? body.getComments() : undefined;
+  comments?.load("items/content,items/resolved");
+  // Text boxes are only reachable in desktop Word.
+  const shapes = supports("WordApiDesktop", "1.2") ? body.shapes : undefined;
+  shapes?.load("items/type");
+  return { sections, footnotes, endnotes, comments, shapes };
+}
+type Containers = ReturnType<typeof containers>;
+
+/** The Word body holding a part, once its container has loaded. */
+function bodyOf(context: Word.RequestContext, c: Containers, source: TextSource): Word.Body {
+  const missing = () => {
+    throw new StaleError();
+  };
+  switch (source.kind) {
+    case "body":
+      return context.document.body;
+    case "header":
+      return (c.sections.items[source.section] ?? missing()).getHeader(source.type);
+    case "footer":
+      return (c.sections.items[source.section] ?? missing()).getFooter(source.type);
+    case "footnote":
+      return (c.footnotes?.items[source.index] ?? missing()).body;
+    case "endnote":
+      return (c.endnotes?.items[source.index] ?? missing()).body;
+    case "textbox":
+      return (c.shapes?.items[source.index] ?? missing()).body;
+  }
+}
+
 export class WordHost implements DocumentHost {
-  private scanned: string[] = [];
+  private blocks: Block[] = [];
+
+  private blockOf(para: number): Block {
+    let found = this.blocks[0];
+    for (const b of this.blocks) if (b.start <= para) found = b;
+    return found;
+  }
 
   async signature(): Promise<string> {
     return Word.run(async (context) => {
@@ -67,6 +134,7 @@ export class WordHost implements DocumentHost {
 
   async read(): Promise<Para[]> {
     return Word.run(async (context) => {
+      const c = containers(context);
       const paragraphs = context.document.body.paragraphs;
       paragraphs.load("items/style,items/styleBuiltIn,items/isListItem,items/tableNestingLevel");
       await context.sync();
@@ -94,16 +162,34 @@ export class WordHost implements DocumentHost {
       ranges.forEach((r) => r.load("items/text,items/font/italic,items/font/subscript,items/font/superscript,items/font/highlightColor"));
       await context.sync();
 
-      this.scanned = texts.map((t) => t.value);
+
+      // Every other part: headers and footers per section, notes, text boxes. Their layout is their own, so only words are read.
+      const sources: Exclude<TextSource, { kind: "body" }>[] = [
+        ...c.sections.items.flatMap((_, section) => (["header", "footer"] as const).flatMap((kind) => HEADER_TYPES.map((type) => ({ kind, section, type })))),
+        ...(["footnote", "endnote"] as const).flatMap((kind) => (kind === "footnote" ? c.footnotes : c.endnotes)?.items.map((_, index) => ({ kind, index })) ?? []),
+        ...(c.shapes?.items.flatMap((shape, index) => (shape.type === "TextBox" ? [{ kind: "textbox" as const, index }] : [])) ?? []),
+      ];
+      const parts = sources.map((source) => {
+        const found = bodyOf(context, c, source).paragraphs;
+        found.load("items/style,items/styleBuiltIn");
+        return { source, found };
+      });
+      const comments = (c.comments?.items ?? []).filter((comment) => !comment.resolved);
+      comments.forEach((comment) => comment.replies.load("items/content"));
+      await context.sync();
+      const partTexts = parts.map((p) => p.found.items.map((item) => item.getReviewedText("Current")));
+      await context.sync();
+
+      const raw = texts.map((t) => t.value);
+      this.blocks = [{ source: { kind: "body" }, start: 0, raw }];
       let table = -1;
       let last = { row: Infinity, col: Infinity };
-      return items.map((p, i) => {
+      const paras = items.map((p, i) => {
         const style = String(p.styleBuiltIn);
         // A subtitle is a line of prose, so it is not held to a capitalisation style.
         const heading = /^(heading|title)/i.test(style);
         const level = /^heading(\d)/i.exec(style)?.[1];
-        // Contents, figure lists, authorities and indexes repeat text from elsewhere, so keep
-        // their place but check nothing in them. Custom styles only show up by name.
+        // Keep a contents entry's place but check nothing in it.
         const contents = CONTENTS.test(style) || CONTENTS.test(p.style);
         const para: Para = {
           text: contents ? "" : shown(visibleText(texts[i].value), heading),
@@ -131,6 +217,34 @@ export class WordHost implements DocumentHost {
         if (found) para.runs = runsOf(texts[i].value, found.items);
         return para;
       });
+
+      // Linked headers repeat across sections, and unused ones are empty: keep one of each.
+      const seen = new Set<string>();
+      const count = new Map<string, number>();
+      const add = (source: Exclude<Source, { kind: "body" }>, texts: string[], para: (text: string, i: number) => Para) => {
+        const kind: PartKind = source.kind;
+        const key = `${kind}\u0000${texts.join("\u0000")}`;
+        if (!texts.some((t) => t.trim()) || ((kind === "header" || kind === "footer") && seen.has(key))) return;
+        seen.add(key);
+        const n = (count.get(kind) ?? 0) + 1;
+        count.set(kind, n);
+        this.blocks.push({ source, start: paras.length, raw: texts });
+        paras.push(...texts.map((text, i) => ({ ...para(text, i), part: { kind, n } })));
+      };
+      parts.forEach(({ source, found }, k) => {
+        const values = partTexts[k].map((t) => t.value);
+        add(source, values, (text, i) => {
+          const style = String(found.items[i].styleBuiltIn);
+          const name = found.items[i].style;
+          if (CONTENTS.test(style) || CONTENTS.test(name)) return { text: "", contents: true };
+          return { text: noteText(text), ...((QUOTE.test(style) || QUOTE.test(name)) && { quote: true }) };
+        });
+      });
+      comments.forEach((comment, index) => {
+        add({ kind: "comment", index }, [comment.content], (text) => ({ text }));
+        comment.replies.items.forEach((reply, r) => add({ kind: "comment", index, reply: r }, [reply.content], (text) => ({ text })));
+      });
+      return paras;
     });
   }
 
@@ -145,7 +259,8 @@ export class WordHost implements DocumentHost {
 
   async select(at: Occurrence): Promise<void> {
     await Word.run(async (context) => {
-      const [range] = await this.locate(context, [at], true);
+      const note = await this.comment(context, at.para);
+      const [range] = note ? [note.target.getRange()] : await this.locate(context, [at], true);
       range.select();
       await context.sync();
     });
@@ -155,13 +270,21 @@ export class WordHost implements DocumentHost {
     await Word.run(async (context) => {
       const document = context.document;
       document.load("changeTrackingMode");
+      const inComments = changes.filter((c) => this.blockOf(c.at.para).source.kind === "comment");
+      const inText = changes.filter((c) => !inComments.includes(c));
       // Find every range before changing any, so one change can't shift the next.
-      const ranges = await this.locate(context, changes.map((c) => c.at));
+      const ranges = await this.locate(context, inText.map((c) => c.at));
+      const notes = await Promise.all([...new Set(inComments.map((c) => c.at.para))].map(async (para) => ({ para, note: (await this.comment(context, para))! })));
       const mode = document.changeTrackingMode;
       document.changeTrackingMode = track ? "TrackAll" : "Off";
       await context.sync();
       try {
-        ranges.forEach((range, i) => range.insertText(changes[i].with, "Replace"));
+        ranges.forEach((range, i) => range.insertText(inText[i].with, "Replace"));
+        // A comment is plain text, so its changes are made to the string, last first.
+        for (const { para, note } of notes) {
+          const mine = inComments.filter((c) => c.at.para === para).sort((a, b) => b.at.start - a.at.start);
+          note.edit.content = mine.reduce((text, c) => text.slice(0, c.at.start) + c.with + text.slice(c.at.end), note.edit.content);
+        }
         await context.sync();
       } finally {
         document.changeTrackingMode = mode;
@@ -170,15 +293,48 @@ export class WordHost implements DocumentHost {
     });
   }
 
+  /** The comment or reply a paragraph came from, checked unchanged. `target` is the comment the selection goes to. */
+  private async comment(context: Word.RequestContext, para: number): Promise<{ target: Word.Comment; edit: Word.Comment | Word.CommentReply } | undefined> {
+    const block = this.blockOf(para);
+    if (block.source.kind !== "comment") return undefined;
+    const { index, reply } = block.source;
+    const comments = context.document.body.getComments();
+    comments.load("items/content,items/resolved");
+    await context.sync();
+    const target = comments.items.filter((c) => !c.resolved)[index];
+    if (!target) throw new StaleError();
+    let edit: Word.Comment | Word.CommentReply = target;
+    if (reply !== undefined) {
+      target.replies.load("items/content");
+      await context.sync();
+      edit = target.replies.items[reply];
+    }
+    if (!edit || edit.content !== block.raw[0]) throw new StaleError();
+    return { target, edit };
+  }
+
   /** With `nearest`, text Word can't find exactly (an object in the paragraph, say) falls back to its paragraph. */
   private async locate(context: Word.RequestContext, wanted: Occurrence[], nearest = false): Promise<Word.Range[]> {
-    const paragraphs = context.document.body.paragraphs;
-    paragraphs.load("items/styleBuiltIn");
+    if (!wanted.length) return [];
+    const blocks = [...new Set(wanted.map((w) => this.blockOf(w.para)))];
+    const c = blocks.some((b) => b.source.kind !== "body") ? containers(context) : undefined;
+    // A part's body can only be reached once its container has loaded.
+    if (c) await context.sync();
+    const collections = new Map(blocks.map((b) => [b, bodyOf(context, c!, b.source as TextSource).paragraphs]));
+    collections.forEach((p) => p.load("items"));
     await context.sync();
-    if (paragraphs.items.length !== this.scanned.length) throw new StaleError();
+    for (const [b, p] of collections) if (p.items.length !== b.raw.length) throw new StaleError();
+    const paragraph = (i: number) => {
+      const b = this.blockOf(i);
+      return collections.get(b)!.items[i - b.start];
+    };
+    const scanned = (i: number) => {
+      const b = this.blockOf(i);
+      return b.raw[i - b.start];
+    };
 
     const indexes = [...new Set(wanted.map((w) => w.para))];
-    const now = indexes.map((i) => paragraphs.items[i].getReviewedText("Current"));
+    const now = indexes.map((i) => paragraph(i).getReviewedText("Current"));
     // Word's search takes at most 255 characters, so a long span is found by its two ends.
     type Found = { ends: Word.RangeCollection[] };
     const searches = new Map<string, Found>();
@@ -186,17 +342,17 @@ export class WordHost implements DocumentHost {
       const key = `${w.para}:${w.text}`;
       if (searches.has(key)) continue;
       const ends = splitEnds(w.text).map((part) => {
-        const found = paragraphs.items[w.para].search(searchText(part), { matchCase: true });
+        const found = paragraph(w.para).search(searchText(part), { matchCase: true });
         found.load("items/text");
         return found;
       });
       searches.set(key, { ends });
     }
     await context.sync();
-    if (indexes.some((i, n) => now[n].value !== this.scanned[i])) throw new StaleError();
+    if (indexes.some((i, n) => now[n].value !== scanned(i))) throw new StaleError();
 
     // Word also matches deleted text and straight quotes for curly ones. Keep exact, live matches only.
-    const live = new Map([...searches].map(([key, { ends: found }]) => [key, found.map((c) => c.items.map((r) => r.getReviewedText("Current")))]));
+    const live = new Map([...searches].map(([key, { ends: found }]) => [key, found.map((f) => f.items.map((r) => r.getReviewedText("Current")))]));
     await context.sync();
     return wanted.map((w) => {
       const key = `${w.para}:${w.text}`;
@@ -204,7 +360,7 @@ export class WordHost implements DocumentHost {
       const first = matches[0][w.nth];
       const last = matches[matches.length - 1][w.nth];
       if (!first || !last) {
-        if (nearest) return paragraphs.items[w.para].getRange("Content");
+        if (nearest) return paragraph(w.para).getRange("Content");
         throw new StaleError();
       }
       return first === last ? first : first.expandTo(last);
