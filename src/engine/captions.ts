@@ -136,12 +136,13 @@ export function checkCaptions(paras: Para[]): Issue[] {
     const at = anchor(first);
     if (at) tableGaps.push(at);
   }
+  // Pictures need alt text for screen readers; a caption is not required.
   paras.forEach((p, i) => {
-    if (!p.pictures || p.cell || isCaption(i) || isCaption(near(i, -1)) || isCaption(near(i, 1))) return;
+    if (!p.noAlt) return;
     const at = anchor(i);
     if (at) missing.push(at);
   });
   if (tableGaps.length) issues.push({ key: "captions:missing:table", check: "captions", title: "Tables with no title", note: "Shown at the first text in each table.", maybe: false, occurrences: tableGaps, options: [] });
-  if (missing.length) issues.push({ key: "captions:missing:figure", check: "captions", title: "Pictures with no caption", note: "Shown at the nearest text.", maybe: true, occurrences: missing, options: [] });
+  if (missing.length) issues.push({ key: "captions:alt", check: "captions", title: "Pictures with no alt text", note: "Shown at the nearest text. Right-click the picture and choose View Alt Text.", maybe: false, occurrences: missing, options: [] });
   return issues;
 }

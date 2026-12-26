@@ -15,7 +15,7 @@ export const CHECKS: { id: CheckId; label: string; about: string; icon: IconName
   { id: "headings", label: "Headings", about: "Headings in a mix of Title Case and Sentence case.", icon: "heading" },
   { id: "lists", label: "Lists", about: "List items with mixed capitals and full stops.", icon: "bullets" },
   { id: "tables", label: "Tables", about: "Table cells that end in different ways.", icon: "table2" },
-  { id: "captions", label: "Table and figure titles", about: "Missing, misnumbered or mismatched captions.", icon: "image" },
+  { id: "captions", label: "Table and figure titles", about: "Missing, misnumbered or mismatched captions, and pictures without alt text.", icon: "image" },
   { id: "formatting", label: "Formatting", about: "Words italicised in some places only, highlights, missing subscripts.", icon: "italic" },
   { id: "draft", label: "Left in the text", about: "Placeholders and notes such as TODO, TBC and [insert].", icon: "noteEdit" },
   { id: "spaces", label: "Spaces", about: "Double spaces and spaces before punctuation.", icon: "spacebar" },

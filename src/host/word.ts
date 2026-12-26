@@ -147,7 +147,7 @@ export class WordHost implements DocumentHost {
       const fonts = items.map((p) => p.font);
       lists.forEach((l) => l?.load("level,listString"));
       cells.forEach((c) => c?.load("rowIndex,cellIndex"));
-      pictures.forEach((c) => c.load("items/width,items/height"));
+      pictures.forEach((c) => c.load("items/width,items/height,items/altTextDescription"));
       fonts.forEach((f) => f.load("italic,subscript,superscript,highlightColor"));
       await context.sync();
 
@@ -213,6 +213,8 @@ export class WordHost implements DocumentHost {
         // Rules, bullets and spacer images are pictures to Word but not figures to a reader.
         const figures = pictures[i].items.filter((pic) => pic.width >= MIN_FIGURE && pic.height >= MIN_FIGURE).length;
         if (figures) para.pictures = figures;
+        const bare = pictures[i].items.filter((pic) => pic.width >= MIN_FIGURE && pic.height >= MIN_FIGURE && !pic.altTextDescription?.trim()).length;
+        if (bare) para.noAlt = bare;
         const found = ranges.get(i);
         if (found) para.runs = runsOf(texts[i].value, found.items);
         return para;

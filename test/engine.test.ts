@@ -310,6 +310,12 @@ describe("table and figure titles", () => {
     const issues = structured("captions", [{ text: "Some text." }, cell("Head", 0), cell("Value", 1), { text: "More text." }]);
     expect(issues.map((i) => i.key)).toEqual(["captions:missing:table"]);
   });
+  it("asks for alt text on a picture but not for a caption", () => {
+    const paras: Para[] = [{ text: "Intro." }, { text: "A picture follows.", pictures: 1, noAlt: 1 }, { text: "Outro." }, { text: "Another.", pictures: 1 }];
+    const issues = structured("captions", paras);
+    expect(issues.map((i) => i.key)).toEqual(["captions:alt"]);
+    expect(issues[0].occurrences).toHaveLength(1);
+  });
   it("accepts a table that has a caption above it", () => {
     const issues = structured("captions", [{ text: "Table 1: Costs" }, { text: "Head", cell: { table: 0, row: 0, col: 0 } }]);
     expect(issues).toEqual([]);

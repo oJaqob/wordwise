@@ -39,6 +39,8 @@ export interface Para {
   /** Styled as a caption. */
   caption?: boolean;
   pictures?: number;
+  /** How many of those pictures have no alt text. */
+  noAlt?: number;
   runs?: Run[];
   /** Styled as a quotation, so its wording is left as written. */
   quote?: boolean;

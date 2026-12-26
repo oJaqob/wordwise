@@ -137,6 +137,14 @@ it("counts a figure as a picture but not a horizontal rule or bullet image", asy
   expect(read.map((p) => p.pictures)).toEqual([1, undefined, undefined]);
 });
 
+it("notes a figure that has no alt text", async () => {
+  const word = fakeWord([[{ text: "" }], [{ text: "" }]]);
+  word.items[0].inlinePictures.items = [{ width: 300, height: 200, altTextDescription: "" }];
+  word.items[1].inlinePictures.items = [{ width: 300, height: 200, altTextDescription: "A bar chart" }];
+  const read = await new WordHost().read();
+  expect(read.map((p) => p.noAlt)).toEqual([1, undefined]);
+});
+
 it("selects a paragraph longer than Word's search limit", async () => {
   const long = `${"alpha ".repeat(60)}omega`;
   const word = fakeWord([[{ text: long }]]);
