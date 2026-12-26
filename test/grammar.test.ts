@@ -13,6 +13,11 @@ const paras = (...texts: string[]): Para[] => texts.map((text) => ({ text }));
 const grammar = (list: Para[], keepQuotes = true) => checkGrammar(list, linter, { keepQuotes });
 
 describe("grammar", () => {
+  it("doesn't say 'overheard' clashes with its pronoun, but still catches a real clash", async () => {
+    expect(await grammar(paras("She overheard me telling the officer."))).toEqual([]);
+    expect((await grammar(paras("She go home."))).map((i) => i.title)).toEqual(["go → goes"]);
+  });
+
   it("leaves out suggestions for a more vivid word unless asked for", async () => {
     const list = paras("My house remained very cold.");
     expect(await checkGrammar(list, linter, {})).toEqual([]);
