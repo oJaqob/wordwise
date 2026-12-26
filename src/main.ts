@@ -1,4 +1,4 @@
-import { check, listAbbreviations, type CheckId, type Issue, type Para, type Replacement, type Rule } from "./engine";
+import { check, listAbbreviations, type CheckId, type Issue, type Occurrence, type Para, type Replacement, type Rule } from "./engine";
 import { DemoHost } from "./host/demo";
 import { StaleError, type DocumentHost } from "./host/types";
 import { WordHost } from "./host/word";
@@ -177,12 +177,12 @@ function card(issue: Issue): HTMLElement {
       part(row, "mark").textContent = at.text;
       part(row, ".post").textContent = text.slice(at.end, at.end + 28) + (at.end + 28 < text.length ? "…" : "");
       part(row, ".go").onclick = () => work("", () => host.select(at));
-      const change = chosen?.replacements.find((r) => r.at === at);
+      const within = (chosen?.replacements ?? []).filter((r) => inside(r.at, at));
       const fix = part(row, ".fix");
-      fix.hidden = !change;
-      if (change) {
-        fix.title = `Change to “${change.with}”`;
-        fix.onclick = () => apply([change], issue.title);
+      fix.hidden = !within.length;
+      if (within.length) {
+        fix.title = within.length === 1 && within[0].at === at ? `Change to “${within[0].with}”` : `Change to “${chosen?.label}”`;
+        fix.onclick = () => apply(within, issue.title);
       }
       list.append(row);
     }
@@ -190,12 +190,16 @@ function card(issue: Issue): HTMLElement {
     more.textContent = `Show all ${issue.occurrences.length}`;
     const changes = chosen?.replacements ?? [];
     fixAll.hidden = !changes.length;
-    fixAll.textContent = changes.length === 1 ? `Change 1 to “${chosen?.label}”` : `Change all ${changes.length} to “${chosen?.label}”`;
+    const affected = issue.occurrences.filter((at) => changes.some((r) => inside(r.at, at))).length;
+    fixAll.textContent = affected === 1 ? `Change 1 to “${chosen?.label}”` : `Change all ${affected} to “${chosen?.label}”`;
     fixAll.onclick = () => apply(changes, issue.title);
   }
   update();
   return el;
 }
+
+/** Whether a replacement lies within a flagged place (headings and lists change words inside the flagged text). */
+const inside = (r: Occurrence, at: Occurrence) => r.para === at.para && r.start >= at.start && r.end <= at.end;
 
 function renderIgnored() {
   const n = settings.ignored.length;
