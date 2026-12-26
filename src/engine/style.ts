@@ -1,0 +1,104 @@
+import { find, formOptions } from "./text";
+import type { Issue, Para } from "./types";
+
+const NBSP = " ";
+
+/** Decades, thousand separators and spaces before units. */
+export function checkStyle(paras: Para[]): Issue[] {
+  const issues: Issue[] = [];
+
+  const decades = [
+    { label: "1990s", re: /(?<![\p{L}\p{N}])(?:1[5-9]|20)\d0s(?![\p{L}\p{N}])/gu },
+    { label: "1990’s", re: /(?<![\p{L}\p{N}])(?:1[5-9]|20)\d0[’']s(?![\p{L}\p{N}])/gu },
+    { label: "’90s", re: /(?<![\p{L}\p{N}])[’']\d0s(?![\p{L}\p{N}])/gu },
+  ].map((f) => ({ label: f.label, occs: find(paras, f.re).map((h) => h.occ) }));
+  const usedDecades = decades.filter((d) => d.occs.length);
+  if (usedDecades.length > 1) {
+    const convert = (at: { text: string }, label: string) => {
+      const digits = at.text.replace(/\D/g, "");
+      const two = digits.slice(-2);
+      if (label === "1990s") return at.text.length > 4 && /^[’']/.test(at.text) ? `19${two}s`.replace(/^19/, "19") : `${digits}s`;
+      if (label === "1990’s") return `${digits.length === 2 ? "19" + digits : digits}’s`;
+      return `’${two}s`;
+    };
+    issues.push({
+      key: "style:decades",
+      check: "style",
+      title: "Decades are written in different ways",
+      maybe: false,
+      occurrences: usedDecades.flatMap((d) => d.occs),
+      options: formOptions(usedDecades, (at, label) => convert(at, label)),
+    });
+  }
+
+  const thousands = [
+    { label: "1,000", occs: find(paras, /(?<![\p{L}\p{N}.,])\d{1,3}(?:,\d{3})+(?![\p{N}]|,\d)/gu).map((h) => h.occ) },
+    { label: "1000", occs: find(paras, /(?<![\p{L}\p{N}.,/-])\d{4,}(?![\p{L}\p{N}/-]|[.,]\d)/gu).map((h) => h.occ) },
+  ];
+  // Four digit figures are often years, so only count those that cannot be one.
+  thousands[1].occs = thousands[1].occs.filter((o) => o.text.length > 4 || Number(o.text) < 1500 || Number(o.text) > 2100);
+  if (thousands.every((t) => t.occs.length)) {
+    issues.push({
+      key: "style:thousands",
+      check: "style",
+      title: "Large numbers with and without thousand separators",
+      maybe: true,
+      note: "Reference numbers and years should not have separators.",
+      occurrences: thousands.flatMap((t) => t.occs),
+      options: formOptions(thousands, (at, label) => {
+        const plain = at.text.replace(/,/g, "");
+        return label === "1000" ? plain : plain.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+      }),
+    });
+  }
+
+  const units = "kg|g|mg|km|m|cm|mm|ml|l|kb|mb|gb|tb|hz|khz|mhz|ghz|kw|w|v|°c|°f|%";
+  const joined = find(paras, new RegExp(`(?<![\\p{L}\\p{N}.,])\\d+(?:[.,]\\d+)?(?:${units})(?![\\p{L}\\p{N}])`, "giu")).map((h) => h.occ).filter((o) => !/%$/.test(o.text));
+  const spaced = find(paras, new RegExp(`(?<![\\p{L}\\p{N}.,])\\d+(?:[.,]\\d+)? (?:${units})(?![\\p{L}\\p{N}])`, "giu")).map((h) => h.occ).filter((o) => !/%$/.test(o.text));
+  const glued = find(paras, new RegExp(`(?<![\\p{L}\\p{N}.,])\\d+(?:[.,]\\d+)?\\s(?:${units})(?![\\p{L}\\p{N}])`, "giu")).map((h) => h.occ);
+  const split = glued.filter((o) => o.text.includes(" "));
+  if (split.length) {
+    issues.push({
+      key: "style:nbsp",
+      check: "style",
+      title: "Numbers and units can split across lines",
+      note: "A non-breaking space keeps a number with its unit.",
+      maybe: true,
+      occurrences: split,
+      options: [{ label: "Use a non-breaking space", count: 0, replacements: split.map((at) => ({ at, with: at.text.replace(/\s/, NBSP) })) }],
+    });
+  }
+  if (joined.length && spaced.length) {
+    issues.push({
+      key: "style:unit-space",
+      check: "style",
+      title: "Units are written with and without a space",
+      maybe: false,
+      occurrences: [...joined, ...spaced],
+      options: formOptions(
+        [
+          { label: "10 kg (spaced)", occs: spaced },
+          { label: "10kg (joined)", occs: joined },
+        ],
+        (at, label) => (label.includes("joined") ? at.text.replace(/\s+/, "") : at.text.replace(/^(\d+(?:[.,]\d+)?)/, "$1 ")),
+      ),
+    });
+  }
+  return issues;
+}
+
+/** Repeated spaces and spaces in the wrong place. */
+export function checkSpaces(paras: Para[]): Issue[] {
+  const doubles = find(paras, /(?<=\S)[ \t]{2,}(?=\S)/g).map((h) => h.occ);
+  const before = find(paras, /(?<=\p{L}) +(?=[,;:.!?])/gu).map((h) => h.occ);
+  const trailing = find(paras, /[ \t]+$/g).map((h) => h.occ);
+  const make = (key: string, title: string, occs: typeof doubles, to: string) =>
+    occs.length
+      ? [{ key: `spaces:${key}`, check: "spaces" as const, title, maybe: false, occurrences: occs, options: [{ label: to ? "Use one space" : "Remove", count: 0, replacements: occs.map((at) => ({ at, with: to })) }] }]
+      : [];
+  return [
+    ...make("double", "Extra spaces between words", doubles, " "),
+    ...make("before", "Space before punctuation", before, ""),
+    ...make("trailing", "Spaces at the end of a paragraph", trailing, ""),
+  ];
+}

@@ -9,13 +9,16 @@ function matchCaseOf(found: string, replacement: string): string {
   return /^\p{Lu}/u.test(found) ? capitalise(replacement) : replacement;
 }
 
+const wildcard = (find: string) =>
+  find.split(/([*?])/).map((s) => (s === "*" ? "[\\p{L}\\p{N}]*" : s === "?" ? "[\\p{L}\\p{N}]" : escapeRegExp(s))).join("");
+
 export function checkRules(paras: Para[], rules: Rule[]): Issue[] {
   const issues: Issue[] = [];
   rules.forEach((rule) => {
     const find = rule.find.trim();
     if (!find || find.length > MAX_FIND) return;
     const flags = rule.matchCase ? "gu" : "giu";
-    const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(find)}(?![\\p{L}\\p{N}])`, flags);
+    const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${rule.wildcard ? wildcard(find) : escapeRegExp(find)}(?![\\p{L}\\p{N}])`, flags);
     // Where the preferred text contains the text to find ("staff" to "staff members"), leave correct uses alone.
     const offset = rule.replace.toLowerCase().indexOf(find.toLowerCase());
 

@@ -1,4 +1,4 @@
-import { escapeRegExp, mask, mostCommon, occurrence, SMALL, times } from "./text";
+import { escapeRegExp, find, formOptions, mask, mostCommon, occurrence, SMALL, times } from "./text";
 import type { Issue, Occurrence, Para } from "./types";
 
 interface Definition {
@@ -103,6 +103,54 @@ export function checkAbbreviations(paras: Para[]): Issue[] {
         });
       }
     }
+  }
+  return issues;
+}
+
+/** Abbreviations written two ways: NASA and Nasa, or U.S. and US. */
+export function checkAbbreviationForms(paras: Para[]): Issue[] {
+  const issues: Issue[] = [];
+  const caps = new Map<string, Occurrence[]>();
+  for (const { occ } of find(paras, /(?<![\p{L}\p{N}])\p{Lu}{2,6}(?![\p{L}\p{N}])/gu)) caps.set(occ.text.toLowerCase(), [...(caps.get(occ.text.toLowerCase()) ?? []), occ]);
+  for (const [low, upper] of caps) {
+    const mixed = find(paras, new RegExp(`(?<![\\p{L}\\p{N}])${low[0].toUpperCase()}${low.slice(1)}(?![\\p{L}\\p{N}])`, "gu")).map((h) => h.occ);
+    if (!mixed.length) continue;
+    issues.push({
+      key: `abbreviations:case:${low}`,
+      check: "abbreviations",
+      title: `${upper[0].text} / ${mixed[0].text}`,
+      note: "The abbreviation is written in capitals and in lower case.",
+      maybe: true,
+      occurrences: [...upper, ...mixed],
+      options: formOptions(
+        [
+          { label: upper[0].text, occs: upper },
+          { label: mixed[0].text, occs: mixed },
+        ],
+        (_, label) => label,
+      ),
+    });
+  }
+  const dotted = new Map<string, Occurrence[]>();
+  for (const { occ } of find(paras, /(?<![\p{L}\p{N}])(?:\p{Lu}\.){2,}/gu)) dotted.set(occ.text.replace(/\./g, ""), [...(dotted.get(occ.text.replace(/\./g, "")) ?? []), occ]);
+  for (const [letters, withDots] of dotted) {
+    const plain = find(paras, new RegExp(`(?<![\\p{L}\\p{N}.])${letters}(?![\\p{L}\\p{N}.])`, "gu")).map((h) => h.occ);
+    if (!plain.length) continue;
+    issues.push({
+      key: `abbreviations:dots:${letters}`,
+      check: "abbreviations",
+      title: `${withDots[0].text} / ${letters}`,
+      note: "The abbreviation is written with and without full stops.",
+      maybe: false,
+      occurrences: [...withDots, ...plain],
+      options: formOptions(
+        [
+          { label: withDots[0].text, occs: withDots },
+          { label: letters, occs: plain },
+        ],
+        (_, label) => label,
+      ),
+    });
   }
   return issues;
 }

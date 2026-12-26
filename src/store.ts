@@ -11,7 +11,7 @@ export interface Settings extends CheckConfig {
 const KEY = "samewise.settings";
 
 export const DEFAULTS: Settings = {
-  enabled: { hyphenation: true, capitalisation: true, abbreviations: true, tense: true, rules: true },
+  enabled: { hyphenation: true, capitalisation: true, abbreviations: true, tense: true, rules: true, dashes: true, spelling: true, style: true, punctuation: true, draft: true, spaces: true },
   rules: [
     { find: "in order to", replace: "to" },
     { find: "utilise", replace: "use" },
@@ -54,6 +54,6 @@ export function parseRules(json: string): Rule[] {
     if (typeof r?.find !== "string" || !r.find.trim() || (r.replace !== undefined && typeof r.replace !== "string")) {
       throw new Error(`Rule ${i + 1} needs a "find" text, and "replace" must be text.`);
     }
-    return { find: r.find, replace: r.replace ?? "", matchCase: !!r.matchCase, ...(typeof r.note === "string" && { note: r.note }) };
+    return { find: r.find, replace: r.replace ?? "", matchCase: !!r.matchCase, ...(r.wildcard && { wildcard: true }), ...(typeof r.note === "string" && { note: r.note }) };
   });
 }

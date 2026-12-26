@@ -133,3 +133,106 @@ it("copes with a long document quickly", () => {
   expect(issues.length).toBeGreaterThan(1);
   expect(performance.now() - start).toBeLessThan(5000);
 });
+
+describe("dashes and compounds", () => {
+  it("flags a pair written with an en dash and a hyphen", () => {
+    const issues = run("dashes", ["The cost–benefit case. A cost-benefit table."]);
+    expect(issues).toHaveLength(1);
+    expect(issues[0].occurrences.map((o) => o.text)).toEqual(["cost–benefit", "cost-benefit"]);
+  });
+  it("flags numbers written with and without a hyphen", () => {
+    expect(titles(run("dashes", ["sixty-six people and thirty four cats"]))).toHaveLength(1);
+  });
+  it("leaves consistent compounds alone", () => {
+    expect(run("dashes", ["sixty-six and seventy-one"])).toEqual([]);
+  });
+});
+
+describe("spelling", () => {
+  it("flags British and American spellings together and can unify them", async () => {
+    const t = ["The colour of the color wheel."];
+    const [issue] = run("spelling", t);
+    expect(issue.title).toBe("colour / color");
+    expect(await fixed(t, issue, "colour")).toEqual(["The colour of the colour wheel."]);
+  });
+  it("flags -ise and -ize endings used together", () => {
+    expect(titles(run("spelling", ["We organise it. They realize it."]))).toContain("-ise / -ize endings");
+  });
+  it("does not treat words that must end in -ise as a spelling choice", () => {
+    expect(run("spelling", ["Advise them to realize the risk."])).toEqual([]);
+  });
+  it("flags accented and plain forms", () => {
+    expect(titles(run("spelling", ["The café and the cafe."]))).toEqual(["café / cafe"]);
+  });
+  it("flags numbers written as words and as digits and can convert them", async () => {
+    const t = ["We saw three birds and 5 cats."];
+    const [issue] = run("spelling", t);
+    expect(await fixed(t, issue, "Digits (3)")).toEqual(["We saw 3 birds and 5 cats."]);
+  });
+  it("corrects a common typo, keeping the capital", async () => {
+    const t = ["Teh plan, and teh fix."];
+    expect(await fixed(t, run("spelling", t)[0], "the")).toEqual(["The plan, and the fix."]);
+  });
+  it("flags a phrase used both in full and contracted", () => {
+    expect(titles(run("spelling", ["We do not mind. We don’t care."]))).toEqual(["do not / don’t"]);
+  });
+});
+
+describe("style and spaces", () => {
+  it("flags decades written two ways", () => {
+    expect(titles(run("style", ["The 1990s and the 1980’s."]))).toEqual(["Decades are written in different ways"]);
+  });
+  it("flags thousand separators used inconsistently, but not years", () => {
+    expect(run("style", ["In 2019 we sold 12,000 and 15000."]).map((i) => i.key)).toEqual(["style:thousands"]);
+    expect(run("style", ["In 2019 we sold 12,000."])).toEqual([]);
+  });
+  it("offers a non-breaking space between a number and its unit", () => {
+    expect(run("style", ["It weighs 5 kg."])[0].key).toBe("style:nbsp");
+  });
+  it("removes extra spaces", async () => {
+    const t = ["Two  spaces here ."];
+    const issues = run("spaces", t);
+    expect(issues.map((i) => i.key)).toEqual(["spaces:double", "spaces:before"]);
+    expect(await fixed(t, issues[0], "Use one space")).toEqual(["Two spaces here ."]);
+  });
+});
+
+describe("punctuation", () => {
+  const serial = (texts: string[], oxford?: "always" | "never") =>
+    check(texts.map((text) => ({ text })), { enabled: { punctuation: true }, rules: [], oxford });
+  it("flags a mixture of serial comma styles", () => {
+    expect(serial(["Red, green, and blue. Cats, dogs and mice."]).map((i) => i.key)).toEqual(["punctuation:serial"]);
+  });
+  it("leaves a document that is consistent alone", () => {
+    expect(serial(["Red, green and blue. Cats, dogs or mice."])).toEqual([]);
+  });
+  it("applies the chosen preference even when the document is consistent", async () => {
+    const t = ["Red, green and blue."];
+    const [issue] = serial(t, "always");
+    const host = new DemoHost(t.map((text) => ({ text })));
+    await host.replace(issue.options[0].replacements);
+    expect((await host.read())[0].text).toBe("Red, green, and blue.");
+  });
+  it("flags a bracket that is never closed", () => {
+    expect(serial(["Open (here and close (there)."]).map((i) => i.occurrences[0].text)).toEqual(["("]);
+  });
+});
+
+describe("left in the text", () => {
+  it("finds notes to self and placeholders", () => {
+    expect(titles(run("draft", ["TODO: check this. Insert chart here."]))).toHaveLength(2);
+  });
+});
+
+describe("abbreviation forms", () => {
+  it("flags an abbreviation in capitals and in title case", () => {
+    expect(titles(run("abbreviations", ["NASA said so. Nasa agreed."]))).toContain("NASA / Nasa");
+  });
+});
+
+describe("wildcard rules", () => {
+  it("matches any run of letters for *", () => {
+    const [issue] = run("rules", ["The program and the programme."], [{ find: "program*", replace: "programme", wildcard: true }]);
+    expect(issue.occurrences.map((o) => o.text)).toEqual(["program"]);
+  });
+});

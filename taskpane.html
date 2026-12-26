@@ -49,7 +49,20 @@
         <label><input type="checkbox" data-check="capitalisation" /> Capitalisation</label>
         <label><input type="checkbox" data-check="abbreviations" /> Abbreviations</label>
         <label><input type="checkbox" data-check="tense" /> Tense</label>
+        <label><input type="checkbox" data-check="dashes" /> Dashes and compounds</label>
+        <label><input type="checkbox" data-check="spelling" /> Spelling</label>
+        <label><input type="checkbox" data-check="style" /> Style</label>
+        <label><input type="checkbox" data-check="punctuation" /> Punctuation</label>
+        <label><input type="checkbox" data-check="draft" /> Left in the text</label>
+        <label><input type="checkbox" data-check="spaces" /> Spaces</label>
         <label><input type="checkbox" data-check="rules" /> Your rules</label>
+      </section>
+
+      <section>
+        <h2>Serial comma</h2>
+        <label><input type="radio" name="oxford" value="" /> Match the rest of the document</label>
+        <label><input type="radio" name="oxford" value="always" /> Always use it (red, green, and blue)</label>
+        <label><input type="radio" name="oxford" value="never" /> Never use it (red, green and blue)</label>
       </section>
 
       <section>
@@ -123,6 +136,7 @@
             <input type="text" id="rule-replace" placeholder="Leave empty to only flag it" autocomplete="off" />
           </label>
           <label class="check"><input type="checkbox" id="rule-case" /> Match capital letters exactly</label>
+          <label class="check"><input type="checkbox" id="rule-wild" /> Use wildcards (* for any letters, ? for one)</label>
           <p class="error" id="rule-error" role="alert" hidden>Enter the word or phrase to replace.</p>
           <div class="row" id="rule-actions">
             <button type="submit" class="primary">Save</button>

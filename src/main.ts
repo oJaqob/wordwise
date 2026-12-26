@@ -14,6 +14,12 @@ const GROUPS: Record<CheckId, string> = {
   capitalisation: "Capitalisation",
   abbreviations: "Abbreviations",
   tense: "Tense",
+  dashes: "Dashes and compounds",
+  spelling: "Spelling",
+  style: "Style",
+  punctuation: "Punctuation",
+  draft: "Left in the text",
+  spaces: "Spaces",
 };
 const SHOWN = 4;
 
@@ -192,12 +198,14 @@ function openRuleModal(rule: Rule | undefined, onSaved: () => void) {
   const find = $<HTMLInputElement>("rule-find");
   const replace = $<HTMLInputElement>("rule-replace");
   const matchCase = $<HTMLInputElement>("rule-case");
+  const wild = $<HTMLInputElement>("rule-wild");
   const error = $("rule-error");
   const opener = document.activeElement as HTMLElement | null;
   $("modal-title").textContent = rule ? "Edit rule" : "Add rule";
   find.value = rule?.find ?? "";
   replace.value = rule?.replace ?? "";
   matchCase.checked = !!rule?.matchCase;
+  wild.checked = !!rule?.wildcard;
   error.hidden = true;
   $("rule-confirm").hidden = true;
   $("rule-actions").hidden = false;
@@ -237,7 +245,7 @@ function openRuleModal(rule: Rule | undefined, onSaved: () => void) {
       find.focus();
       return;
     }
-    const values = { find: find.value, replace: replace.value, matchCase: matchCase.checked };
+    const values = { find: find.value, replace: replace.value, matchCase: matchCase.checked, wildcard: wild.checked };
     if (rule) Object.assign(rule, values);
     else settings.rules.push(values);
     save();
@@ -281,7 +289,7 @@ function renderRules() {
 function setUpSettings() {
   document.querySelectorAll<HTMLInputElement>("[data-check]").forEach((box) => {
     const id = box.dataset.check as CheckId;
-    box.checked = settings.enabled[id];
+    box.checked = !!settings.enabled[id];
     box.onchange = () => {
       settings.enabled[id] = box.checked;
       save();
@@ -293,6 +301,13 @@ function setUpSettings() {
     settings.track = track.checked;
     save();
   };
+  document.querySelectorAll<HTMLInputElement>('input[name="oxford"]').forEach((radio) => {
+    radio.checked = radio.value === (settings.oxford ?? "");
+    radio.onchange = () => {
+      settings.oxford = radio.value ? (radio.value as "always" | "never") : undefined;
+      save();
+    };
+  });
   const auto = $<HTMLInputElement>("auto");
   const seconds = $<HTMLInputElement>("auto-seconds");
   auto.checked = settings.auto;

@@ -1,4 +1,4 @@
-import type { Occurrence, Para } from "./types";
+import type { Occurrence, Option, Para } from "./types";
 
 export interface Token {
   text: string;
@@ -49,4 +49,45 @@ export function mostCommon(items: string[]): string {
   const counts = new Map<string, number>();
   for (const i of items) counts.set(i, (counts.get(i) ?? 0) + 1);
   return [...counts].sort((a, b) => b[1] - a[1])[0][0];
+}
+
+/** Gives `to` the capitals `from` has: all capitals, a leading capital, or none. */
+export const adaptCase = (from: string, to: string) =>
+  from.length > 1 && from === from.toUpperCase() && from !== from.toLowerCase()
+    ? to.toUpperCase()
+    : /^\p{Lu}/u.test(from)
+      ? capitalise(to)
+      : to;
+
+export interface Form {
+  label: string;
+  occs: Occurrence[];
+}
+
+/** One option per form, each rewriting the occurrences of every other form into it. */
+export function formOptions(forms: Form[], convert: (at: Occurrence, label: string) => string): Option[] {
+  const sorted = [...forms].sort((a, b) => b.occs.length - a.occs.length);
+  const all = sorted.flatMap((f) => f.occs);
+  return sorted.map((f) => ({
+    label: f.label,
+    count: f.occs.length,
+    replacements: all.filter((o) => !f.occs.includes(o)).map((at) => ({ at, with: convert(at, f.label) })),
+  }));
+}
+
+/** Splits a paragraph into sentences, keeping each one's place in the paragraph. */
+export function sentences(text: string): { text: string; start: number }[] {
+  return [...text.matchAll(/[^.!?\n]+[.!?]*/g)]
+    .filter((m) => /\p{L}/u.test(m[0]))
+    .map((m) => ({ text: m[0], start: m.index }));
+}
+
+/** Every match of `pattern` (which needs the g flag) in each paragraph, as occurrences. Addresses are skipped. */
+export function find(paras: Para[], pattern: RegExp): { occ: Occurrence; match: RegExpMatchArray }[] {
+  return paras.flatMap((para, p) =>
+    [...mask(para.text).matchAll(pattern)].map((match) => ({
+      occ: occurrence(paras, p, match.index, match.index + match[0].length),
+      match,
+    })),
+  );
 }

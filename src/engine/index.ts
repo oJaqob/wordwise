@@ -1,7 +1,12 @@
-import { checkAbbreviations } from "./abbreviations";
+import { checkAbbreviationForms, checkAbbreviations } from "./abbreviations";
 import { checkCapitalisation } from "./capitalisation";
+import { checkDashes } from "./dashes";
+import { checkDraft } from "./draft";
 import { checkHyphenation } from "./hyphenation";
+import { checkPunctuation } from "./punctuation";
 import { checkRules } from "./rules";
+import { checkSpelling } from "./spelling";
+import { checkSpaces, checkStyle } from "./style";
 import { checkTense } from "./tense";
 import type { CheckConfig, Issue, Para } from "./types";
 
@@ -13,7 +18,13 @@ export function check(paras: Para[], config: CheckConfig): Issue[] {
     ...(on.hyphenation ? checkHyphenation(paras) : []),
     ...(on.capitalisation ? checkCapitalisation(paras) : []),
     ...(on.tense ? checkTense(paras) : []),
-    ...(on.abbreviations ? checkAbbreviations(paras) : []),
+    ...(on.abbreviations ? [...checkAbbreviations(paras), ...checkAbbreviationForms(paras)] : []),
+    ...(on.dashes ? checkDashes(paras) : []),
+    ...(on.spelling ? checkSpelling(paras) : []),
+    ...(on.style ? checkStyle(paras) : []),
+    ...(on.punctuation ? checkPunctuation(paras, config) : []),
+    ...(on.draft ? checkDraft(paras) : []),
+    ...(on.spaces ? checkSpaces(paras) : []),
   ];
   for (const i of issues) i.occurrences.sort((a, b) => a.para - b.para || a.start - b.start);
   return issues.sort((a, b) => Number(a.maybe) - Number(b.maybe));

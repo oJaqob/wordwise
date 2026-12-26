@@ -1,4 +1,16 @@
-export type CheckId = "hyphenation" | "capitalisation" | "abbreviations" | "tense" | "rules";
+export type CheckId =
+  | "hyphenation"
+  | "dashes"
+  | "spelling"
+  | "abbreviations"
+  | "style"
+  | "punctuation"
+  | "capitalisation"
+  | "draft"
+  | "spaces"
+  | "tense"
+  | "rules";
+
 
 export interface Para {
   text: string;
@@ -45,10 +57,14 @@ export interface Rule {
   find: string;
   replace: string;
   matchCase?: boolean;
+  /** `*` matches any run of letters and `?` any one letter. */
+  wildcard?: boolean;
   note?: string;
 }
 
 export interface CheckConfig {
-  enabled: Record<CheckId, boolean>;
+  enabled: Partial<Record<CheckId, boolean>>;
   rules: Rule[];
+  /** Serial comma: always, never, or (unset) whichever the document mostly uses. */
+  oxford?: "always" | "never";
 }
