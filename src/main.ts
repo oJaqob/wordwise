@@ -267,7 +267,10 @@ function card(issue: Issue): HTMLElement {
   function update() {
     const list = part(el, ".places");
     list.replaceChildren();
-    for (const at of all ? issue.occurrences : issue.occurrences.slice(0, SHOWN)) {
+    const changes = chosen?.replacements ?? [];
+    // Only the places the chosen option will change; a card with nothing to apply lists everything it flagged.
+    const affectedAt = changes.length ? issue.occurrences.filter((at) => changes.some((r) => inside(r.at, at))) : issue.occurrences;
+    for (const at of all ? affectedAt : affectedAt.slice(0, SHOWN)) {
       const row = clone("place-template");
       const para = paras[at.para];
       const text = para.text;
@@ -294,11 +297,10 @@ function card(issue: Issue): HTMLElement {
       }
       list.append(row);
     }
-    more.hidden = all || issue.occurrences.length <= SHOWN;
-    more.textContent = `Show all ${number(issue.occurrences.length)}`;
-    const changes = chosen?.replacements ?? [];
+    more.hidden = all || affectedAt.length <= SHOWN;
+    more.textContent = `Show all ${number(affectedAt.length)}`;
     fixAll.hidden = !changes.length;
-    const affected = issue.occurrences.filter((at) => changes.some((r) => inside(r.at, at))).length;
+    const affected = changes.length ? affectedAt.length : 0;
     const label = part(el, ".fix-all-label");
     label.textContent = `Change ${number(affected)} to “${chosen?.label}”`;
     fixAll.title = label.textContent;
