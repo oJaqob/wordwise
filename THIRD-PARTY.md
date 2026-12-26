@@ -40,5 +40,3 @@ No dependency is GPL, AGPL or without a licence. Re-run `pnpm licenses list` whe
 ## Not covered by the MIT licence
 
 The Wordwise name and logo. The software is free to use and fork; a fork should use its own name and logo.
-
-PerfectIt is a trademark of its owner. Wordwise is not affiliated with it and uses the name only to describe what it is an alternative to.

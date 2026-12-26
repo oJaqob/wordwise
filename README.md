@@ -2,8 +2,6 @@
 
 A free, open-source alternative to PerfectIt for Word. Wordwise finds inconsistent hyphenation, capitalisation, abbreviations, numbers and punctuation across a whole document, checks grammar, and applies your own wording rules. Checking happens inside the panel; document text is not sent anywhere. Grammar uses [Harper](https://github.com/Automattic/harper), which runs on the device and downloads about 8 MB the first time it is used. The panel does load Microsoft's Office.js from Microsoft's servers, as every Office add-in must.
 
-Wordwise is not affiliated with or endorsed by Intelligent Editing. PerfectIt is a trademark of its owner, named here only to say what Wordwise is an alternative to.
-
 ## Try the panel without Word
 
     pnpm install
