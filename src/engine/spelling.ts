@@ -1,4 +1,4 @@
-import { adaptCase, find, formOptions, type Form } from "./text";
+import { adaptCase, find, formOptions, word, type Form } from "./text";
 import type { Issue, Para } from "./types";
 
 /** British and American spellings of the same word. */
@@ -40,20 +40,6 @@ const CONTRACTIONS: [string, string][] = [
   ["it is", "it’s"], ["that is", "that’s"], ["we are", "we’re"], ["they are", "they’re"], ["you are", "you’re"],
   ["we have", "we’ve"], ["they have", "they’ve"], ["I am", "I’m"], ["we will", "we’ll"], ["they will", "they’ll"],
 ];
-
-const NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
-
-/** Words that number what follows them: section 2, s.1(4), ss.1 and 2, page 3, Article 8. */
-const REFERENCE =
-  /(?:^|[^\p{L}])(?:ss?|pp?|paras?|arts?|regs?|cl|chs?|figs?|nos?|r|rr|sch|pt|vol|v|ch|section|sections|paragraph|paragraphs|clause|clauses|article|articles|chapter|chapters|page|pages|figure|figures|table|tables|rule|rules|regulation|regulations|schedule|schedules|part|parts|step|steps|item|items|appendix|annex|version|level|stage|phase|grade|year|volume|question|questions|box|note|notes)\.?\s*(?:\d+[\p{L}]?(?:\(\w+\))*\s*(?:,|and|or|to|&|–|-)\s*)*\(?$/iu;
-
-/** Whether the digit at `at` labels something (section 2) or sits in a reference (s.1(4)), rather than counting. */
-function isReference(text: string, at: number): boolean {
-  const before = text.slice(Math.max(0, at - 40), at);
-  return REFERENCE.test(before) || /[\p{L}\p{N}]\($/u.test(before);
-}
-
-const word = (w: string) => `(?<![\\p{L}\\p{N}’'-])${w}(?![\\p{L}\\p{N}’-])`;
 
 /** Consistency between two spellings, or among a few. `key` names each pair for the issue. */
 function pairIssues(paras: Para[], pairs: [string, string][], kind: string, check: Issue["check"], names: [string, string]) {
@@ -111,41 +97,11 @@ function endings(paras: Para[]): Issue[] {
   ];
 }
 
-function numbers(paras: Para[]): Issue[] {
-  const words = find(paras, new RegExp(word(`(?:${NUMBER_WORDS.slice(2).join("|")})`), "giu")).map((h) => h.occ);
-  // Digits on their own, not part of a figure, a unit, a date or a reference.
-  const digits = find(paras, /(?<![\p{L}\p{N}.,/:%$£€#-])(?:[2-9]|10)(?![\p{L}\p{N}%/:-]|[.,]\d)/gu)
-    .filter((h) => !isReference(paras[h.occ.para].text, h.occ.start))
-    .map((h) => h.occ);
-  if (!words.length || !digits.length) return [];
-  return [
-    {
-      key: "spelling:numbers",
-      check: "spelling",
-      title: "Numbers up to ten as words and as digits",
-      maybe: true,
-      note: "Often words below 10 and figures from 10 up, but measurements and lists may differ.",
-      occurrences: [...words, ...digits],
-      options: formOptions(
-        [
-          { label: "Words (three)", occs: words },
-          { label: "Digits (3)", occs: digits },
-        ],
-        (at, label) =>
-          label.startsWith("Words")
-            ? NUMBER_WORDS[Number(at.text)]
-            : String(NUMBER_WORDS.indexOf(at.text.toLowerCase())),
-      ),
-    },
-  ];
-}
-
 export function checkSpelling(paras: Para[]): Issue[] {
   const issues = [
     ...pairIssues(paras, UK_US, "variant", "spelling", ["British", "American"]),
     ...endings(paras),
     ...pairIssues(paras, ACCENTS, "accent", "spelling", ["Accented", "plain"]),
-    ...numbers(paras),
   ];
 
   for (const [typo, right] of Object.entries(TYPOS)) {

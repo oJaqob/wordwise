@@ -9,6 +9,7 @@ import { checkHyphenation } from "./hyphenation";
 import { checkLists } from "./lists";
 import { checkBrackets, checkSerialComma } from "./punctuation";
 import { checkRules } from "./rules";
+import { checkNumbers } from "./numbers";
 import { checkSpelling } from "./spelling";
 import { checkSpaces, checkStyle } from "./style";
 import { checkTables } from "./tables";
@@ -36,7 +37,7 @@ export function check(paras: Para[], config: CheckConfig): Issue[] {
     ...(on.tense ? checkTense(prose) : []),
     ...(on.abbreviations ? [...checkAbbreviations(prose), ...checkAbbreviationForms(prose)] : []),
     ...(on.dashes ? checkDashes(prose) : []),
-    ...(on.spelling ? checkSpelling(prose) : []),
+    ...(on.spelling ? [...checkSpelling(prose), ...checkNumbers(prose)] : []),
     ...(on.style ? checkStyle(prose) : []),
     ...(on.punctuation ? [...checkSerialComma(prose, config), ...checkBrackets(printed)] : []),
     ...(on.headings ? checkHeadings(body) : []),

@@ -38,6 +38,9 @@ export function occurrence(paras: Para[], para: number, start: number, end: numb
   return { para, start, end, text, nth };
 }
 
+/** Wraps a pattern so it only matches a whole word. */
+export const word = (w: string) => `(?<![\\p{L}\\p{N}’'-])${w}(?![\\p{L}\\p{N}’-])`;
+
 export const isTitle = (w: string) => /^\p{Lu}[\p{L}\p{N}]*\p{Ll}/u.test(w);
 export const isLower = (w: string) => /^\p{Ll}+$/u.test(w);
 export const isUpper = (w: string) => w.length > 1 && /^[\p{Lu}\p{N}]+$/u.test(w) && /\p{Lu}/u.test(w);

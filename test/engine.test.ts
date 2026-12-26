@@ -412,3 +412,41 @@ describe("headers, footers, notes and comments", () => {
     expect(issues).toEqual([]);
   });
 });
+
+describe("number style", () => {
+  const spelt = (t: string[]) => run("spelling", t);
+  it("turns a digit range into words with “to”, not a dash", async () => {
+    const t = ["It took 10–20 minutes, then two to three days, and five more."];
+    const [issue] = spelt(t);
+    expect(await fixed(t, issue, "Words (three)")).toEqual(["It took ten to twenty minutes, then two to three days, and five more."]);
+    expect(await fixed(t, issue, "Digits (3)")).toEqual(["It took 10–20 minutes, then 2–3 days, and 5 more."]);
+  });
+  it("leaves a range alone when it runs past twenty", () => {
+    expect(spelt(["Allow 5–50 minutes, or three days."])).toEqual([]);
+  });
+  it("writes a short number that starts a sentence as a word, and asks to reword a long one", async () => {
+    const t = ["12 officers attended. We logged calls. 145 calls were received."];
+    const issue = spelt(t).find((i) => i.key === "numbers:start")!;
+    expect(issue.occurrences).toHaveLength(2);
+    expect(await fixed(t, issue, "Write as words")).toEqual(["Twelve officers attended. We logged calls. 145 calls were received."]);
+  });
+  it("does not treat a year, a unit or a date at the start as a count", () => {
+    expect(spelt(["2024 was busy. 5 kg is heavy. 12 May is the date."])).toEqual([]);
+  });
+  it("writes the first of two adjacent numbers as a word", async () => {
+    const t = ["We ran 12 30-minute sessions."];
+    const issue = spelt(t).find((i) => i.key === "numbers:adjacent")!;
+    expect(await fixed(t, issue, "Write the first as a word")).toEqual(["We ran twelve 30-minute sessions."]);
+  });
+  it("writes rough figures as words", async () => {
+    const t = ["We took 100s of calls and had a 1,000 reasons."];
+    const issue = spelt(t).find((i) => i.key === "numbers:rough")!;
+    expect(await fixed(t, issue, "Write as words")).toEqual(["We took hundreds of calls and had a thousand reasons."]);
+  });
+  it("mixes figures and words for large round numbers", async () => {
+    const t = ["It cost £2,000,000,000, helped 3,000,000 people, and three million more; 1,234,567 stays."];
+    const issue = spelt(t).find((i) => i.key === "numbers:round")!;
+    expect(issue.occurrences).toHaveLength(3);
+    expect(await fixed(t, issue, "Figure and word (3 million)")).toEqual(["It cost £2 billion, helped 3 million people, and 3 million more; 1,234,567 stays."]);
+  });
+});
