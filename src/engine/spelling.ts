@@ -66,14 +66,21 @@ function pairIssues(paras: Para[], pairs: [string, string][], kind: string, chec
   return issues;
 }
 
-/** -ise and -ize endings, which should all go one way. */
-function endings(paras: Para[]): Issue[] {
+/** Words ending -ise and -ize, split by ending. */
+function endingHits(paras: Para[]) {
   const ise = find(paras, /(?<![\p{L}\p{N}])\p{L}{3,}(?:is(?:e|es|ed|ing|ation|ations)|iz(?:e|es|ed|ing|ation|ations))(?![\p{L}\p{N}])/giu);
   const stem = (w: string) => w.toLowerCase().replace(/iz/, "is");
   const bad = new Set("advise advised advises advising revise revised revises revising surprise surprised surprising comprise comprised comprises promise promised promises exercise exercised exercises franchise otherwise likewise disguise supervise supervised supervisor compromise rise arise arises premise premises treatise merchandise enterprise expertise paradise precise concise raise raised raising praise praised noise noises poise".split(" "));
   const s = ise.filter((h) => !bad.has(stem(h.occ.text)) && !bad.has(h.occ.text.toLowerCase()));
-  const isS = s.filter((h) => /is(?!t)/i.test(h.occ.text) && !/iz/i.test(h.occ.text)).map((h) => h.occ);
-  const izs = s.filter((h) => /iz/i.test(h.occ.text)).map((h) => h.occ);
+  return {
+    ise: s.filter((h) => /is(?!t)/i.test(h.occ.text) && !/iz/i.test(h.occ.text)).map((h) => h.occ),
+    ize: s.filter((h) => /iz/i.test(h.occ.text)).map((h) => h.occ),
+  };
+}
+
+/** -ise and -ize endings, which should all go one way. */
+function endings(paras: Para[]): Issue[] {
+  const { ise: isS, ize: izs } = endingHits(paras);
   if (!isS.length || !izs.length) return [];
   return [
     {
@@ -97,10 +104,82 @@ function endings(paras: Para[]): Issue[] {
   ];
 }
 
+/** Pairs where one form is also correct in the other variety (a check, a program, to meter), so one of them alone says nothing. */
+const SHARED = new Set(["cheque", "tyre", "programme", "metre", "dialogue", "analogue", "towards", "whilst", "amongst"]);
+
+/** A spelling from the other variety in a document that is otherwise British or American. */
+function loneVariants(paras: Para[]): Issue[] {
+  const hits = (w: string) => find(paras, new RegExp(word(w), "giu")).map((h) => h.occ);
+  const pairs = UK_US.filter(([uk]) => !SHARED.has(uk)).map(([uk, us]) => ({ uk, us, ukHits: hits(uk), usHits: hits(us) }));
+  const { ise, ize } = endingHits(paras);
+  const ukScore = pairs.reduce((n, p) => n + p.ukHits.length, ise.length);
+  const usScore = pairs.reduce((n, p) => n + p.usHits.length, ize.length);
+  const british = ukScore >= 2 && usScore * 3 <= ukScore;
+  const american = usScore >= 2 && ukScore * 3 <= usScore;
+  if (!british && !american) return [];
+  return pairs.flatMap(({ uk, us, ukHits, usHits }) => {
+    const lone = british ? usHits : ukHits;
+    if (!lone.length || (british ? ukHits : usHits).length) return [];
+    const right = british ? uk : us;
+    const wrong = british ? us : uk;
+    return [
+      {
+        key: `spelling:lone:${uk}`,
+        check: "spelling" as const,
+        title: `${wrong} → ${right}`,
+        note: `The rest of the document uses ${british ? "British" : "American"} spelling.${uk === "licence" ? " In British English “licence” is the noun and “license” the verb." : ""}`,
+        maybe: true,
+        occurrences: lone,
+        options: [{ label: right, count: 0, replacements: lone.map((at) => ({ at, with: adaptCase(at.text, right) })) }],
+      },
+    ];
+  });
+}
+
+/** What a contraction stands for, or null where it could be more than one thing (he’s, I’d). */
+function expand(t: string): string | null {
+  const low = t.toLowerCase().replace("'", "’");
+  if (low === "can’t") return adaptCase(t, "cannot");
+  if (low === "won’t") return adaptCase(t, "will not");
+  if (low === "shan’t") return adaptCase(t, "shall not");
+  const not = /^(\p{L}+)n’t$/u.exec(low);
+  if (not) return not[1] === "ai" ? null : `${t.slice(0, not[1].length)} not`;
+  const rest = /^(\p{L}+)’(re|ve|ll|m)$/u.exec(low);
+  return rest ? t.slice(0, rest[1].length) + { re: " are", ve: " have", ll: " will", m: " am" }[rest[2]] : null;
+}
+
+const SPELT_OUT = word(String.raw`(?:(?:do|does|did|is|are|was|were|have|has|had|would|could|should|must)\s+not|cannot)`);
+const CONTRACTED = word(String.raw`(?:\p{L}+n[’']t|\p{L}+[’'](?:re|ve|ll|m)|(?:i|you|he|she|it|we|they|who|that|there|here|what)[’'](?:d|s))`);
+
+/** Contractions in a document that otherwise spells them out. `taken` are ones another issue already lists. */
+function looseContractions(paras: Para[], taken: Set<string>): Issue[] {
+  const spelt = find(paras, new RegExp(SPELT_OUT, "giu")).length;
+  const loose = find(paras, new RegExp(CONTRACTED, "giu"))
+    .map((h) => h.occ)
+    .filter((o) => !taken.has(`${o.para}:${o.start}`));
+  if (spelt < 4 || !loose.length || loose.length > spelt) return [];
+  const replacements = loose.flatMap((at) => {
+    const full = expand(at.text);
+    return full ? [{ at, with: full }] : [];
+  });
+  return [
+    {
+      key: "spelling:contraction-register",
+      check: "spelling",
+      title: "Contractions in a document that spells them out",
+      note: "Most of the document writes “do not”, so “don’t” stands out. “he’s” and “I’d” need rewording by hand.",
+      maybe: true,
+      occurrences: loose,
+      options: replacements.length ? [{ label: "Write them out (do not)", count: 0, replacements }] : [],
+    },
+  ];
+}
+
 export function checkSpelling(paras: Para[]): Issue[] {
   const issues = [
     ...pairIssues(paras, UK_US, "variant", "spelling", ["British", "American"]),
     ...endings(paras),
+    ...loneVariants(paras),
     ...pairIssues(paras, ACCENTS, "accent", "spelling", ["Accented", "plain"]),
   ];
 
@@ -118,11 +197,13 @@ export function checkSpelling(paras: Para[]): Issue[] {
     });
   }
 
-  // Contractions: only when the same wording is used both ways.
+  // Contractions used both ways for the same wording.
+  const taken = new Set<string>();
   for (const [full, short] of CONTRACTIONS) {
     const fulls = find(paras, new RegExp(word(full.replace(/ /g, "\\s+")), "gu")).map((h) => h.occ);
     const shorts = find(paras, new RegExp(word(short.replace("’", "[’']")), "gu")).map((h) => h.occ);
     if (!fulls.length || !shorts.length) continue;
+    for (const o of shorts) taken.add(`${o.para}:${o.start}`);
     issues.push({
       key: `spelling:contraction:${full}`,
       check: "spelling",
@@ -139,5 +220,6 @@ export function checkSpelling(paras: Para[]): Issue[] {
       ),
     });
   }
+  issues.push(...looseContractions(paras, taken));
   return issues;
 }

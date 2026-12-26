@@ -199,6 +199,31 @@ function largeRound(paras: Para[]): Issue[] {
   ];
 }
 
+/** A hyphen between the ends of a range: 20-45 minutes. Scores, phone numbers, dates and chains of figures are left alone. */
+function hyphenRange(paras: Para[]): Issue[] {
+  const hits = unquoted(paras, /(?<![\p{L}\p{N}.,/:%+–-])(\d{1,4})-(\d{1,4})(?![\p{N}/:–-]|[.,]\d)/gu).filter(
+    (h) => Number(h.match[2]) > Number(h.match[1]) && !(h.match[1].length === 3 && h.match[2].length === 4),
+  );
+  const lead = (o: Occurrence) => /\b(from|between)\s+$/i.exec(paras[o.para].text.slice(0, o.start))?.[1].toLowerCase();
+  const dash = hits.filter((h) => !lead(h.occ)).map((h) => ({ at: h.occ, with: `${h.match[1]}–${h.match[2]}` }));
+  const words = hits.map((h) => ({ at: h.occ, with: `${h.match[1]} ${lead(h.occ) === "between" ? "and" : "to"} ${h.match[2]}` }));
+  if (!hits.length) return [];
+  return [
+    {
+      key: "numbers:hyphen-range",
+      check: "spelling",
+      title: "Hyphens in number ranges",
+      note: "A range takes an en dash (20–45) or “to”, not a hyphen. Check it is not a code or a phone number.",
+      maybe: true,
+      occurrences: hits.map((h) => h.occ),
+      options: [
+        ...(dash.length ? [{ label: "En dash (20–45)", count: 0, replacements: dash }] : []),
+        { label: "Words (20 to 45)", count: 0, replacements: words },
+      ],
+    },
+  ];
+}
+
 export function checkNumbers(paras: Para[]): Issue[] {
-  return [...consistency(paras), ...sentenceStart(paras), ...sideBySide(paras), ...rough(paras), ...largeRound(paras)];
+  return [...consistency(paras), ...sentenceStart(paras), ...sideBySide(paras), ...rough(paras), ...largeRound(paras), ...hyphenRange(paras)];
 }

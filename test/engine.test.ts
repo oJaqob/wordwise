@@ -485,3 +485,69 @@ describe("headers and footers", () => {
     expect(issues).toEqual([]);
   });
 });
+
+describe("quote marks", () => {
+  it("flags straight marks among curly ones and fixes them in the right direction", async () => {
+    const t = ["He said 'no' and it’s someone's call, ‘yes’."];
+    const issue = run("punctuation", t).find((i) => i.key === "punctuation:quote-marks")!;
+    expect(await fixed(t, issue, "Curly (“ ” ‘ ’)")).toEqual(["He said ‘no’ and it’s someone’s call, ‘yes’."]);
+    expect(await fixed(t, issue, "Straight (\" ')")).toEqual(["He said 'no' and it's someone's call, 'yes'."]);
+  });
+  it("flags a quotation that opens straight and closes curly", () => {
+    expect(run("punctuation", ["'I would not care’ she said."]).map((i) => i.key)).toContain("punctuation:quote-marks");
+  });
+  it("leaves a document that uses one kind alone, and inch marks", () => {
+    expect(run("punctuation", ["It's \"fine\" and he's 5'10\"."]).filter((i) => i.key === "punctuation:quote-marks")).toEqual([]);
+    expect(run("punctuation", ["It’s ‘fine’ and he is 5'10\"."]).filter((i) => i.key === "punctuation:quote-marks")).toEqual([]);
+  });
+  it("flags a single quote that is never closed but not an apostrophe", () => {
+    const open = run("punctuation", ["‘I cannot calm down, ‘I’m begging you."]).find((i) => i.key === "punctuation:brackets");
+    expect(open?.occurrences.map((o) => o.start)).toEqual([0, 21]);
+    expect(run("punctuation", ["‘Fine’, said the authors’ editor, who’d left ‘tis behind."]).filter((i) => i.key === "punctuation:brackets")).toEqual([]);
+  });
+});
+
+describe("one spelling variety", () => {
+  it("flags a lone American spelling in a British document and fixes it", async () => {
+    const t = ["We apologise. We realised, organised and recognised it.", "The license is valid."];
+    const issue = run("spelling", t).find((i) => i.key === "spelling:lone:licence")!;
+    expect(issue.maybe).toBe(true);
+    expect(await fixed(t, issue, "licence")).toEqual([t[0], "The licence is valid."]);
+  });
+  it("flags a lone British spelling in an American document", () => {
+    const t = ["We apologize. We realized and organized it.", "The colour is red."];
+    expect(run("spelling", t).map((i) => i.title)).toContain("colour → color");
+  });
+  it("says nothing when the variety is not clear or the word is shared", () => {
+    expect(run("spelling", ["The license is valid and the color is red."]).filter((i) => i.key.startsWith("spelling:lone"))).toEqual([]);
+    expect(run("spelling", ["We apologise, realised and organised. Write a program, then check it."]).filter((i) => i.key.startsWith("spelling:lone"))).toEqual([]);
+  });
+});
+
+describe("number ranges", () => {
+  it("offers an en dash or words for a hyphenated range", async () => {
+    const t = ["It takes 20-45 minutes, from 3-5 days."];
+    const [issue] = run("spelling", t).filter((i) => i.key === "numbers:hyphen-range");
+    expect(await fixed(t, issue, "En dash (20–45)")).toEqual(["It takes 20–45 minutes, from 3-5 days."]);
+    expect(await fixed(t, issue, "Words (20 to 45)")).toEqual(["It takes 20 to 45 minutes, from 3 to 5 days."]);
+  });
+  it("leaves scores, dates, phone numbers and en dashes", () => {
+    const t = ["We won 3-2. Call 555-1234 or on 2024-06-05. Open 9-5. See 10–20. COVID-19."];
+    expect(run("spelling", t).filter((i) => i.key === "numbers:hyphen-range")).toEqual([]);
+  });
+});
+
+describe("contractions in a formal document", () => {
+  const formal = "We do not agree. They did not reply. It is not clear. You must not go. ";
+  it("flags contractions and writes out the unambiguous ones", async () => {
+    const t = [formal, "I can’t come and he’s late and they’re away."];
+    const issue = run("spelling", t).find((i) => i.key === "spelling:contraction-register")!;
+    expect(issue.occurrences.map((o) => o.text)).toEqual(["can’t", "he’s", "they’re"]);
+    expect(await fixed(t, issue, "Write them out (do not)")).toEqual([formal, "I cannot come and he’s late and they are away."]);
+  });
+  it("says nothing when contractions are the norm or the pair check already has them", () => {
+    expect(run("spelling", ["We don’t agree. They didn’t reply. It isn’t clear. You mustn’t go. I do not mind."]).filter((i) => i.key === "spelling:contraction-register")).toEqual([]);
+    const both = run("spelling", [formal + "We don’t care."]);
+    expect(both.filter((i) => i.key === "spelling:contraction-register")).toEqual([]);
+  });
+});

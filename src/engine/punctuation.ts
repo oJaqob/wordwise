@@ -1,4 +1,4 @@
-import { find } from "./text";
+import { find, formOptions } from "./text";
 import type { CheckConfig, Issue, Occurrence, Para } from "./types";
 
 /** Lists such as “red, green, and blue”: with or without the comma before the last item. */
@@ -24,25 +24,40 @@ function serialComma(paras: Para[], preference: CheckConfig["oxford"]): Issue[] 
   ];
 }
 
-const PAIRS: Record<string, string> = { "(": ")", "[": "]", "{": "}", "“": "”", "‘": "’" };
+const PAIRS: Record<string, string> = { "(": ")", "[": "]", "{": "}", "“": "”" };
+const CLOSERS = ")]}”";
+const LETTER = /[\p{L}\p{N}]/u;
+const BEFORE_OPEN = /^$|[\s([{—–/-]$/u;
 
-/** Brackets and double quotes that are opened and never closed, or the reverse. */
+/** A ’ that ends a quotation rather than being an apostrophe (it’s, don’t) or a possessive in the middle of a word. */
+const endsQuote = (text: string, at: number) => at > 0 && !/\s/.test(text[at - 1]) && !(LETTER.test(text[at - 1]) && LETTER.test(text[at + 1] ?? ""));
+/** A ‘ that begins a quotation rather than standing in for a dropped letter (‘tis) or digits (‘90s). */
+const startsQuote = (text: string, at: number) =>
+  !/\p{L}$/u.test(text.slice(0, at)) && /^\S/.test(text.slice(at + 1)) && !/^(?:\d\d|(?:tis|twas|til|cause|em)(?![\p{L}]))/iu.test(text.slice(at + 1));
+
+/** Brackets and quotation marks that are opened and never closed, or the reverse. */
 function brackets(paras: Para[]): Issue[] {
   const open: Occurrence[] = [];
   paras.forEach((para, p) => {
+    const text = para.text;
     const stack: { ch: string; at: number }[] = [];
-    const flag = (at: number) => open.push({ para: p, start: at, end: at + 1, text: para.text[at], nth: para.text.slice(0, at).split(para.text[at]).length - 1 });
-    for (let at = 0; at < para.text.length; at++) {
-      const ch = para.text[at];
-      if (ch in PAIRS && (ch !== "‘" || !/\p{L}$/u.test(para.text.slice(0, at)))) stack.push({ ch, at });
-      else if (Object.values(PAIRS).includes(ch) && ch !== "’") {
+    const flag = (at: number) => open.push({ para: p, start: at, end: at + 1, text: text[at], nth: text.slice(0, at).split(text[at]).length - 1 });
+    for (let at = 0; at < text.length; at++) {
+      const ch = text[at];
+      if (ch === "’") {
+        if (stack[stack.length - 1]?.ch === "‘" && endsQuote(text, at)) stack.pop();
+      } else if (ch === "‘") {
+        if (startsQuote(text, at)) stack.push({ ch, at });
+      } else if (ch in PAIRS) stack.push({ ch, at });
+      else if (CLOSERS.includes(ch)) {
+        while (stack[stack.length - 1]?.ch === "‘") flag(stack.pop()!.at);
         const top = stack[stack.length - 1];
         if (top && PAIRS[top.ch] === ch) stack.pop();
         else flag(at);
       }
     }
-    stack.filter((s) => s.ch !== "‘").forEach((s) => flag(s.at));
-    const straight = para.text.split("").reduce<number[]>((a, c, i) => (c === '"' ? [...a, i] : a), []);
+    stack.forEach((s) => flag(s.at));
+    const straight = text.split("").reduce<number[]>((a, c, i) => (c === '"' ? [...a, i] : a), []);
     if (straight.length % 2) flag(straight[straight.length - 1]);
   });
   if (!open.length) return [];
@@ -59,5 +74,42 @@ function brackets(paras: Para[]): Issue[] {
   ];
 }
 
+/** Which curly mark a straight quote stands for, from what comes before and after it. */
+function curly(text: string, at: number): string | null {
+  const ch = text[at];
+  const before = text.slice(Math.max(0, at - 1), at);
+  const after = text.slice(at + 1);
+  if (/\d$/.test(before) && (ch === '"' || /^(?:\d|")/.test(after))) return null; // inches and feet: 5'10"
+  if (ch === '"') return BEFORE_OPEN.test(before) ? "“" : "”";
+  return BEFORE_OPEN.test(before) && startsQuote(text, at) ? "‘" : "’";
+}
+
+/** Straight and curly quotation marks and apostrophes in the same document. */
+function quoteMarks(paras: Para[]): Issue[] {
+  const straight = find(paras, /["']/g)
+    .map((h) => h.occ)
+    .filter((o) => curly(paras[o.para].text, o.start));
+  const curved = find(paras, /[“”‘’]/g).map((h) => h.occ);
+  if (!straight.length || !curved.length) return [];
+  return [
+    {
+      key: "punctuation:quote-marks",
+      check: "punctuation",
+      title: "Straight and curly quotation marks and apostrophes",
+      note: "Both kinds are used. Curly marks are what Word types by default.",
+      maybe: false,
+      occurrences: [...straight, ...curved],
+      options: formOptions(
+        [
+          { label: "Curly (“ ” ‘ ’)", occs: curved },
+          { label: "Straight (\" ')", occs: straight },
+        ],
+        (at, label) => (label.startsWith("Curly") ? curly(paras[at.para].text, at.start)! : /[“”]/.test(at.text) ? '"' : "'"),
+      ),
+    },
+  ];
+}
+
 export const checkSerialComma = (paras: Para[], config: Pick<CheckConfig, "oxford">) => serialComma(paras, config.oxford);
 export const checkBrackets = brackets;
+export const checkQuoteMarks = quoteMarks;
