@@ -31,4 +31,7 @@ const SAMPLE: Para[] = [
   { text: "Most people replied by email. The council received 212 emails, and the website had 1,400 visits." },
   { text: "The LST suggests a follow-up survey. Any follow up should be short, and the Library Services Team should publish the results. The KPI for replies is 30%." },
   { text: "Each Branch Manager will be asked for comments, and every branch manager should reply by e-mail." },
+  { text: "One resident said: “I can't e-mail anyone, so don't close on Saturdays.”" },
+  { text: "Opening hours were last changed in 2019 after an e-mail survey.", part: { kind: "footnote", n: 1 } },
+  { text: "Check the 30% figure with the LST before this goes out.", part: { kind: "comment", n: 1 } },
 ];

@@ -5,7 +5,6 @@ export interface Settings extends CheckConfig {
   track: boolean;
   auto: boolean;
   autoSeconds: number;
-  ignored: string[];
 }
 
 const KEY = "samewise.settings";
@@ -19,27 +18,67 @@ export const DEFAULTS: Settings = {
   track: false,
   auto: false,
   autoSeconds: 5,
-  ignored: [],
+  keepQuotes: true,
 };
 
-export function loadSettings(): Settings {
+const read = <T>(key: string, fallback: T): T => {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}");
-    return { ...structuredClone(DEFAULTS), ...saved, enabled: { ...DEFAULTS.enabled, ...saved.enabled } };
+    return JSON.parse(localStorage.getItem(key) ?? "null") ?? fallback;
   } catch {
-    return structuredClone(DEFAULTS);
+    return fallback;
   }
-}
-
-/** Returns false when the settings could not be kept. */
-export function saveSettings(settings: Settings): boolean {
+};
+const write = (key: string, value: unknown) => {
   try {
-    localStorage.setItem(KEY, JSON.stringify(settings));
+    localStorage.setItem(key, JSON.stringify(value));
     return true;
   } catch {
     return false;
   }
+};
+
+export function loadSettings(): Settings {
+  // Ignored issues used to be kept here for every document; they now live in each document.
+  const { ignored: _old, ...saved } = read<Partial<Settings> & { ignored?: unknown }>(KEY, {});
+  return { ...structuredClone(DEFAULTS), ...saved, enabled: { ...DEFAULTS.enabled, ...saved.enabled } };
 }
+
+/** Returns false when the settings could not be kept. */
+export const saveSettings = (settings: Settings): boolean => write(KEY, settings);
+
+/** Word keeps a document's own settings inside the file; outside Word there is no document. */
+const documentSettings = () => (typeof Office !== "undefined" ? Office.context?.document?.settings : undefined);
+const IGNORED = "samewise.ignored";
+
+/** Ignored issues belong to the document they were ignored in, and travel with it. */
+export function loadIgnored(): string[] {
+  const inDocument = documentSettings()?.get(IGNORED);
+  return Array.isArray(inDocument) ? inDocument : documentSettings() ? [] : read(IGNORED, []);
+}
+
+/** Resolves false when the list could not be kept. */
+export function saveIgnored(keys: string[]): Promise<boolean> {
+  const store = documentSettings();
+  if (!store) return Promise.resolve(write(IGNORED, keys));
+  store.set(IGNORED, keys);
+  return new Promise((resolve) => store.saveAsync((result) => resolve(result.status === Office.AsyncResultStatus.Succeeded)));
+}
+
+/** A change made from Samewise, for the log. `doc` tells documents apart, so each shows only its own. */
+export interface LogEntry {
+  at: string;
+  doc: string;
+  issue: string;
+  from: string;
+  to: string;
+  where?: string;
+}
+const LOG = "samewise.log";
+const LOG_LIMIT = 500;
+
+export const loadLog = (): LogEntry[] => read<LogEntry[]>(LOG, []);
+/** Keeps the newest entries, and returns false when the log could not be kept. */
+export const saveLog = (entries: LogEntry[]) => write(LOG, entries.slice(-LOG_LIMIT));
 
 /** Reads a rules file, and explains what is wrong with a bad one. */
 export function parseRules(json: string): Rule[] {

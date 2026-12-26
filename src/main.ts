@@ -2,65 +2,89 @@ import { check, listAbbreviations, type CheckId, type Issue, type Occurrence, ty
 import { DemoHost } from "./host/demo";
 import { StaleError, type DocumentHost } from "./host/types";
 import { WordHost } from "./host/word";
-import { DEFAULTS, loadSettings, parseRules, saveSettings } from "./store";
+import { DEFAULTS, loadIgnored, loadLog, loadSettings, parseRules, saveIgnored, saveLog, saveSettings, type LogEntry } from "./store";
+import { CHECKS, partName } from "./ui/checks";
+import { hydrateIcons, icon, type IconName } from "./ui/icons";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const clone = (id: string) => ($<HTMLTemplateElement>(id).content.cloneNode(true) as DocumentFragment).firstElementChild as HTMLElement;
-const part = <T extends HTMLElement = HTMLElement>(root: HTMLElement, selector: string) => root.querySelector<T>(selector)!;
-
-const GROUPS: Record<CheckId, string> = {
-  rules: "Your rules",
-  hyphenation: "Hyphenation",
-  capitalisation: "Capitalisation",
-  abbreviations: "Abbreviations",
-  tense: "Tense",
-  dashes: "Dashes and compounds",
-  spelling: "Spelling",
-  style: "Style",
-  punctuation: "Punctuation",
-  headings: "Headings",
-  lists: "Lists",
-  tables: "Tables",
-  captions: "Table and figure titles",
-  formatting: "Formatting",
-  draft: "Left in the text",
-  spaces: "Spaces",
+const clone = (id: string) => {
+  const el = ($<HTMLTemplateElement>(id).content.cloneNode(true) as DocumentFragment).firstElementChild as HTMLElement;
+  hydrateIcons(el);
+  return el;
 };
+const part = <T extends HTMLElement = HTMLElement>(root: HTMLElement, selector: string) => root.querySelector<T>(selector)!;
+const plural = (n: number, one: string, many = `${one}s`) => `${number(n)} ${n === 1 ? one : many}`;
+const number = (n: number) => n.toLocaleString();
+
 const SHOWN = 4;
+const VIEWS = ["issues", "log", "settings"] as const;
+type View = (typeof VIEWS)[number];
 
 const settings = loadSettings();
 let host: DocumentHost;
+let docKey = "";
+let ignored: string[] = [];
 let paras: Para[] = [];
 let issues: Issue[] = [];
+/** Whether this panel has found anything since it opened, so a clean result can say it was fixed. */
+let hadIssues = false;
+let stats = "";
 let busy = false;
 
-const say = (text: string) => ($("status").textContent = text);
+/** Says something briefly, out of the way. An action, such as undo, makes the toast clickable. */
+function toast(text: string, options: { icon?: IconName; id?: string; action?: { label: string; run: () => void } } = {}) {
+  const shelf = $("toasts");
+  if (options.id) shelf.querySelector(`[data-id="${options.id}"]`)?.remove();
+  const el = document.createElement("div");
+  el.className = "toast";
+  if (options.id) el.dataset.id = options.id;
+  if (options.icon) el.insertAdjacentHTML("beforeend", icon(options.icon));
+  const words = document.createElement("span");
+  words.textContent = text;
+  el.append(words);
+  if (options.action) {
+    const { label, run } = options.action;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "pointer-events-auto ml-auto cursor-pointer rounded-control px-1.5 font-semibold underline-offset-2 hover:underline";
+    button.textContent = label;
+    button.onclick = () => {
+      el.remove();
+      run();
+    };
+    el.append(button);
+  }
+  shelf.append(el);
+  while (shelf.children.length > 3) shelf.firstElementChild?.remove();
+  setTimeout(() => el.remove(), options.action ? 6000 : 3500);
+}
 
 function save() {
-  if (!saveSettings(settings)) say("Your settings can't be saved here, so they'll last until you close this panel.");
+  if (saveSettings(settings)) toast("Saved", { icon: "checkmark", id: "saved" });
+  else toast("Settings can't be kept here, so they'll last until you close this panel.", { icon: "warning", id: "saved" });
 }
 
 /** Runs one job against the document at a time, and turns failures into plain words. */
-async function work(message: string, job: () => Promise<string | void>) {
+async function work(job: () => Promise<string | void>, { quiet = false } = {}) {
   if (busy) return;
   busy = true;
-  document.querySelectorAll("button").forEach((b) => (b.disabled = true));
-  say(message);
-  let result: string | void;
+  const actions = quiet ? [] : [...document.querySelectorAll<HTMLButtonElement>("main button, #run")].filter((b) => !b.disabled);
+  actions.forEach((b) => (b.disabled = true));
+  let result: string | void = undefined;
   try {
     result = await job();
   } catch (error) {
     if (error instanceof StaleError) {
       await scan().catch(() => {});
-      result = "The document had changed, so I checked it again. Nothing was altered.";
+      result = "The document changed, so Samewise checked it again. Nothing was altered.";
     } else {
       console.error(error);
-      result = "Word couldn't do that. Check that the document can be edited, then try again.";
+      toast("Word couldn't do that. Check the document can be edited, then try again.", { icon: "warning" });
     }
   }
   busy = false;
-  document.querySelectorAll("button").forEach((b) => (b.disabled = false));
-  say(result ?? "");
+  actions.forEach((b) => (b.disabled = false));
+  if (result) toast(result, { id: "result" });
   // Our own changes are not edits to wait on.
   lastSignature = await host.signature().catch(() => lastSignature);
   edited = false;
@@ -82,51 +106,101 @@ async function watch() {
   lastSignature = now;
   if (edited && Date.now() - lastEdit >= settings.autoSeconds * 1000) {
     edited = false;
-    void work("Checking…", async () => {
-      await scan();
-      return summary();
-    });
+    void work(() => scan(), { quiet: true });
   }
 }
 
-async function scan() {
-  paras = await host.read();
-  issues = check(paras, settings).filter((i) => !settings.ignored.includes(i.key));
+/** Reads and checks the document. Skeletons stand in for the results only when there are none on screen yet. */
+async function scan({ loading = false } = {}) {
+  const started = performance.now();
+  if (loading) {
+    $("intro").hidden = $("done").hidden = $("summary").hidden = true;
+    $("issues").replaceChildren();
+    $("loading").hidden = false;
+  }
+  try {
+    paras = await host.read();
+    issues = check(paras, settings).filter((i) => !ignored.includes(i.key));
+  } finally {
+    $("loading").hidden = true;
+  }
+  stats = describeScan(performance.now() - started);
   render();
 }
 
-const summary = () =>
-  issues.length === 0 ? "Nothing inconsistent found." : `${issues.length} ${issues.length === 1 ? "issue" : "issues"} found.`;
-
-/** Every change made through this panel since it opened, for the list of changes. */
-const log: { issue: string; from: string; to: string }[] = [];
-
-function apply(changes: Replacement[], issue: string) {
-  return work("Making changes…", async () => {
-    await host.replace(changes, settings.track);
-    log.push(...changes.map((c) => ({ issue, from: c.at.text, to: c.with })));
-    renderReports();
-    await scan();
-    return `${changes.length} ${changes.length === 1 ? "change" : "changes"} made. ${summary()}`;
-  });
+/** "2,431 words · 3 footnotes · 1 comment · 0.4 s" */
+function describeScan(ms: number) {
+  const words = paras.reduce((n, p) => n + (p.text.match(/\S+/g)?.length ?? 0), 0);
+  const parts = new Map<string, number>();
+  for (const p of paras) if (p.part) parts.set(p.part.kind, Math.max(parts.get(p.part.kind) ?? 0, p.part.n));
+  const names: Record<string, string> = { header: "header", footer: "footer", footnote: "footnote", endnote: "endnote", comment: "comment", textbox: "text box" };
+  return [plural(words, "word"), ...[...parts].map(([kind, n]) => plural(n, names[kind])), ms < 100 ? "under 0.1 s" : `${(ms / 1000).toLocaleString(undefined, { maximumFractionDigits: 1, minimumFractionDigits: 1 })} s`].join(" · ");
 }
+
+const CLEAN: [string, string][] = [
+  ["Spotless.", "Not a single inconsistency in sight."],
+  ["Everything matches.", "Every hyphen, capital and number agrees with itself."],
+  ["Consistent from top to bottom.", "Nothing to change. Your readers will never know how hard that was."],
+  ["All in order.", "Samewise looked everywhere and couldn't find a thing to fix."],
+];
 
 function render() {
   $("intro").hidden = true;
+  const count = $("issue-count");
+  count.hidden = !issues.length;
+  count.textContent = number(issues.length);
+  $("done").hidden = issues.length > 0;
+  $("summary").hidden = !issues.length;
+  if (issues.length) hadIssues = true;
+  if (!issues.length) {
+    const [title, text] = hadIssues ? ["That's the lot.", "Everything is fixed or ignored. Nicely done."] : CLEAN[Math.floor(Math.random() * CLEAN.length)];
+    $("done-title").textContent = title;
+    $("done-text").textContent = text;
+    $("done-stats").textContent = `Checked ${stats}`;
+  } else {
+    const maybe = issues.filter((i) => i.maybe).length;
+    $("summary").textContent = `${plural(issues.length, "issue")}${maybe ? `, ${number(maybe)} worth a look` : ""} · ${stats}`;
+  }
   const out = $("issues");
   out.replaceChildren();
-  const addGroup = (title: string, list: Issue[]) => {
+  const addGroup = (title: string, iconName: IconName, list: Issue[]) => {
     if (!list.length) return;
     const group = clone("group-template");
-    part(group, "h2").textContent = title;
+    part(group, ".group-icon").innerHTML = icon(iconName);
+    part(group, ".group-title").textContent = title;
+    part(group, ".group-count").textContent = number(list.length);
     part(group, ".cards").append(...list.map(card));
     out.append(group);
   };
-  for (const id of Object.keys(GROUPS) as CheckId[]) {
-    addGroup(GROUPS[id], issues.filter((i) => i.check === id && !i.maybe));
-  }
-  addGroup("Worth a look", issues.filter((i) => i.maybe));
+  for (const c of CHECKS) addGroup(c.label, c.icon, issues.filter((i) => i.check === c.id && !i.maybe));
+  addGroup("Worth a look", "lightbulb", issues.filter((i) => i.maybe));
 }
+
+/** What a change was, in words, and where it was made, for the log. */
+function record(changes: Replacement[], issue: string) {
+  const now = new Date().toISOString();
+  const entries: LogEntry[] = changes.map((c) => {
+    const where = paras[c.at.para]?.part;
+    return { at: now, doc: docKey, issue, from: c.at.text, to: c.with, ...(where && { where: partName(where).label }) };
+  });
+  if (!saveLog([...loadLog(), ...entries])) toast("The log can't be kept here.", { icon: "warning" });
+  renderLog();
+}
+
+/** `places` is how many flagged places the changes cover, which can be fewer than the words changed. */
+function apply(changes: Replacement[], issue: string, places: number) {
+  return work(async () => {
+    await host.replace(changes, settings.track);
+    record(changes, issue);
+    // A contents table copies headings and captions, and only Word can refresh it.
+    const contents = paras.some((p) => p.contents) && changes.some((c) => paras[c.at.para]?.heading || paras[c.at.para]?.caption);
+    await scan();
+    if (contents) toast("Update the table of contents in Word to show the new wording.", { icon: "info" });
+    return `Fixed ${plural(places, "place")}`;
+  });
+}
+
+let cardCount = 0;
 
 function card(issue: Issue): HTMLElement {
   const el = clone("issue-template");
@@ -134,21 +208,23 @@ function card(issue: Issue): HTMLElement {
   part(el, ".note").textContent = issue.note ?? "";
   let chosen = issue.options[0];
   let all = false;
+  const name = `issue-${++cardCount}`;
 
   const optionBox = part(el, ".options");
   optionBox.hidden = issue.options.length < 2;
+  const choices = part(optionBox, ".segmented");
   issue.options.forEach((option) => {
     const row = clone("option-template");
     const radio = part<HTMLInputElement>(row, "input");
-    radio.name = issue.key;
+    radio.name = name;
     radio.checked = option === chosen;
     radio.onchange = () => {
       chosen = option;
       update();
     };
     part(row, ".label").textContent = option.label;
-    part(row, ".count").textContent = `(${option.count})`;
-    optionBox.append(row);
+    part(row, ".count").textContent = option.count ? number(option.count) : "";
+    choices.append(row);
   });
 
   const fixAll = part<HTMLButtonElement>(el, ".fix-all");
@@ -158,12 +234,25 @@ function card(issue: Issue): HTMLElement {
     update();
   };
   part(el, ".ignore").onclick = () => {
-    settings.ignored.push(issue.key);
+    const keep = (list: string[]) => {
+      ignored = list;
+      void saveIgnored(ignored).then((ok) => ok || toast("Word couldn't save that in the document.", { icon: "warning" }));
+    };
+    keep([...ignored, issue.key]);
     issues = issues.filter((i) => i !== issue);
-    say(summary());
-    save();
     render();
     renderIgnored();
+    toast("Ignored in this document", {
+      icon: "eyeOff",
+      action: {
+        label: "Undo",
+        run: () => {
+          keep(ignored.filter((k) => k !== issue.key));
+          void work(() => scan());
+          renderIgnored();
+        },
+      },
+    });
   };
 
   function update() {
@@ -171,28 +260,40 @@ function card(issue: Issue): HTMLElement {
     list.replaceChildren();
     for (const at of all ? issue.occurrences : issue.occurrences.slice(0, SHOWN)) {
       const row = clone("place-template");
-      const text = paras[at.para].text;
+      const para = paras[at.para];
+      const text = para.text;
       const from = Math.max(0, at.start - 28);
+      if (para.part) {
+        const where = part(row, ".where");
+        const { label, icon: partIcon } = partName(para.part);
+        where.innerHTML = icon(partIcon);
+        where.append(label);
+        where.hidden = false;
+      }
       part(row, ".pre").textContent = (from ? "…" : "") + text.slice(from, at.start);
       part(row, "mark").textContent = at.text;
       part(row, ".post").textContent = text.slice(at.end, at.end + 28) + (at.end + 28 < text.length ? "…" : "");
-      part(row, ".go").onclick = () => work("", () => host.select(at));
+      part(row, ".go").onclick = () => work(() => host.select(at), { quiet: true });
       const within = (chosen?.replacements ?? []).filter((r) => inside(r.at, at));
-      const fix = part(row, ".fix");
+      const fix = part<HTMLButtonElement>(row, ".fix");
       fix.hidden = !within.length;
       if (within.length) {
-        fix.title = within.length === 1 && within[0].at === at ? `Change to “${within[0].with}”` : `Change to “${chosen?.label}”`;
-        fix.onclick = () => apply(within, issue.title);
+        const to = within.length === 1 && within[0].at === at ? within[0].with : chosen!.label;
+        fix.title = to ? `Change to “${to}”` : "Remove";
+        fix.setAttribute("aria-label", `${fix.title}: ${at.text}`);
+        fix.onclick = () => apply(within, issue.title, 1);
       }
       list.append(row);
     }
     more.hidden = all || issue.occurrences.length <= SHOWN;
-    more.textContent = `Show all ${issue.occurrences.length}`;
+    more.textContent = `Show all ${number(issue.occurrences.length)}`;
     const changes = chosen?.replacements ?? [];
     fixAll.hidden = !changes.length;
     const affected = issue.occurrences.filter((at) => changes.some((r) => inside(r.at, at))).length;
-    fixAll.textContent = affected === 1 ? `Change 1 to “${chosen?.label}”` : `Change all ${affected} to “${chosen?.label}”`;
-    fixAll.onclick = () => apply(changes, issue.title);
+    const label = part(el, ".fix-all-label");
+    label.textContent = affected === 1 ? `Change 1 to “${chosen?.label}”` : `Change all ${number(affected)} to “${chosen?.label}”`;
+    fixAll.title = label.textContent;
+    fixAll.onclick = () => apply(changes, issue.title, affected);
   }
   update();
   return el;
@@ -202,35 +303,18 @@ function card(issue: Issue): HTMLElement {
 const inside = (r: Occurrence, at: Occurrence) => r.para === at.para && r.start >= at.start && r.end <= at.end;
 
 function renderIgnored() {
-  const n = settings.ignored.length;
-  $("ignored-count").textContent = n ? `${n} ignored on this device, in every document.` : "None.";
+  const n = ignored.length;
+  $("ignored-count").textContent = n ? `${plural(n, "issue")} ignored in this document.` : "Nothing ignored in this document.";
   $("clear-ignored").hidden = !n;
 }
 
-function openRuleModal(rule: Rule | undefined, onSaved: () => void) {
-  const modal = $("modal");
-  const find = $<HTMLInputElement>("rule-find");
-  const replace = $<HTMLInputElement>("rule-replace");
-  const matchCase = $<HTMLInputElement>("rule-case");
-  const wild = $<HTMLInputElement>("rule-wild");
-  const similar = $<HTMLInputElement>("rule-similar");
-  const error = $("rule-error");
+/** Shows a modal, keeps focus inside it, and closes it on Escape or a click outside. */
+function openDialog(overlay: HTMLElement, first: HTMLElement) {
   const opener = document.activeElement as HTMLElement | null;
-  $("modal-title").textContent = rule ? "Edit rule" : "Add rule";
-  find.value = rule?.find ?? "";
-  replace.value = rule?.replace ?? "";
-  matchCase.checked = !!rule?.matchCase;
-  wild.checked = !!rule?.wildcard;
-  similar.checked = !!rule?.similar;
-  error.hidden = true;
-  $("rule-confirm").hidden = true;
-  $("rule-actions").hidden = false;
-  $("rule-remove").hidden = !rule;
-
   const close = () => {
-    modal.hidden = true;
+    overlay.hidden = true;
     document.removeEventListener("keydown", keys, true);
-    modal.onmousedown = null;
+    overlay.onmousedown = null;
     opener?.focus();
   };
   const keys = (event: KeyboardEvent) => {
@@ -238,35 +322,78 @@ function openRuleModal(rule: Rule | undefined, onSaved: () => void) {
       event.stopPropagation();
       close();
     } else if (event.key === "Tab") {
-      const items = [...modal.querySelectorAll<HTMLElement>("input, button")].filter((x) => x.offsetParent !== null);
-      const first = items[0];
-      const last = items[items.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
+      const items = [...overlay.querySelectorAll<HTMLElement>("input, button")].filter((x) => x.offsetParent !== null);
+      const [head, tail] = [items[0], items[items.length - 1]];
+      if (event.shiftKey && document.activeElement === head) {
         event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
+        tail.focus();
+      } else if (!event.shiftKey && document.activeElement === tail) {
         event.preventDefault();
-        first.focus();
+        head.focus();
       }
     }
   };
   document.addEventListener("keydown", keys, true);
-  modal.onmousedown = (event) => {
-    if (event.target === modal) close();
+  overlay.onmousedown = (event) => {
+    if (event.target === overlay) close();
   };
+  overlay.hidden = false;
+  first.focus();
+  return close;
+}
+
+/** Asks before something that can't be undone. */
+function confirmFirst(title: string, text: string, yes: string, run: () => void) {
+  $("confirm-title").textContent = title;
+  $("confirm-text").textContent = text;
+  const accept = $("confirm-yes");
+  accept.textContent = yes;
+  const close = openDialog($("confirm"), $("confirm-no"));
+  $("confirm-no").onclick = close;
+  accept.onclick = () => {
+    close();
+    run();
+  };
+}
+
+function openRuleModal(rule: Rule | undefined) {
+  const find = $<HTMLInputElement>("rule-find");
+  const replace = $<HTMLInputElement>("rule-replace");
+  const matchCase = $<HTMLInputElement>("rule-case");
+  const wild = $<HTMLInputElement>("rule-wild");
+  const similar = $<HTMLInputElement>("rule-similar");
+  const error = $("rule-error");
+  $("modal-title").textContent = rule ? "Edit rule" : "Add rule";
+  find.value = rule?.find ?? "";
+  replace.value = rule?.replace ?? "";
+  matchCase.checked = !!rule?.matchCase;
+  wild.checked = !!rule?.wildcard;
+  similar.checked = !!rule?.similar;
+  error.hidden = true;
+  find.removeAttribute("aria-invalid");
+  $("rule-confirm").hidden = true;
+  $("rule-actions").hidden = false;
+  $("rule-remove").hidden = !rule;
+  const close = openDialog($("modal"), find);
+  const done = (message: string) => {
+    if (saveSettings(settings)) toast(message, { icon: "checkmark", id: "saved" });
+    else save();
+    close();
+    renderRules();
+  };
+
   $<HTMLFormElement>("rule-form").onsubmit = (event) => {
     event.preventDefault();
     if (!find.value.trim()) {
       error.hidden = false;
+      find.setAttribute("aria-invalid", "true");
       find.focus();
       return;
     }
     const values = { find: find.value, replace: replace.value, matchCase: matchCase.checked, wildcard: wild.checked, similar: similar.checked };
     if (rule) Object.assign(rule, values);
     else settings.rules.push(values);
-    save();
-    close();
-    onSaved();
+    done(rule ? "Rule saved" : "Rule added");
   };
   $("rule-cancel").onclick = close;
   $("rule-remove").onclick = () => {
@@ -281,94 +408,139 @@ function openRuleModal(rule: Rule | undefined, onSaved: () => void) {
   };
   $("rule-confirm-yes").onclick = () => {
     if (rule) settings.rules.splice(settings.rules.indexOf(rule), 1);
-    save();
-    close();
-    onSaved();
+    done("Rule removed");
   };
-  modal.hidden = false;
-  find.focus();
 }
 
 function renderRules() {
-  $("rules").replaceChildren(
+  const box = $("rules");
+  box.hidden = !settings.rules.length;
+  box.replaceChildren(
     ...settings.rules.map((rule) => {
       const el = clone("rule-template");
       part(el, ".find-text").textContent = rule.find;
       part(el, ".use-text").textContent = rule.replace || "flag only";
-      part(el, ".use-text").classList.toggle("soft", !rule.replace);
-      part(el, ".summary").onclick = () => openRuleModal(rule, renderRules);
+      part(el, ".use-text").classList.toggle("text-soft", !rule.replace);
+      el.onclick = () => openRuleModal(rule);
       return el;
     }),
   );
 }
 
-function renderReports() {
-  $("log-count").textContent = log.length ? `${log.length} ${log.length === 1 ? "change" : "changes"} made since this panel opened.` : "No changes made yet.";
+const mine = () => loadLog().filter((e) => e.doc === docKey);
+
+function renderLog() {
+  const entries = mine().reverse();
+  $("log-empty").hidden = entries.length > 0;
+  $("log-tools").hidden = !entries.length;
+  $("log-summary").textContent = `${plural(entries.length, "change")} in this document`;
+  const days = new Map<string, LogEntry[]>();
+  for (const e of entries) {
+    const day = new Date(e.at).toDateString();
+    days.set(day, [...(days.get(day) ?? []), e]);
+  }
+  const today = new Date().toDateString();
+  const yesterday = new Date(Date.now() - 864e5).toDateString();
+  $("log-list").replaceChildren(
+    ...[...days].map(([day, list]) => {
+      const section = clone("log-day-template");
+      part(section, "h2").textContent =
+        day === today ? "Today" : day === yesterday ? "Yesterday" : new Date(day).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+      part(section, "ol").append(
+        ...list.map((e) => {
+          const row = clone("log-entry-template");
+          const time = part<HTMLTimeElement>(row, "time");
+          time.dateTime = e.at;
+          time.textContent = new Date(e.at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+          part(row, ".log-issue").textContent = e.issue;
+          if (e.where) {
+            const where = part(row, ".where");
+            where.textContent = e.where;
+            where.hidden = false;
+          }
+          part(row, "del").textContent = e.from;
+          const to = part(row, "ins");
+          to.textContent = e.to || "removed";
+          to.classList.toggle("text-soft", !e.to);
+          return row;
+        }),
+      );
+      return section;
+    }),
+  );
 }
 
-function setUpReports() {
-  renderReports();
-  $("insert-abbreviations").onclick = () =>
-    work("Adding the table…", async () => {
-      const found = listAbbreviations(await host.read());
-      if (!found.length) return "No abbreviations are spelled out in the document, so there is nothing to list.";
-      await host.insertTable([["Abbreviation", "Meaning"], ...found.map((a) => [a.abbr, a.long])]);
-      return `Added a table of ${found.length} ${found.length === 1 ? "abbreviation" : "abbreviations"} at your cursor.`;
-    });
+function setUpLog() {
+  renderLog();
   $("insert-log").onclick = () =>
-    work("Adding the list…", async () => {
-      if (!log.length) return "No changes have been made yet.";
-      await host.insertTable([["Change", "From", "To"], ...log.map((l) => [l.issue, l.from, l.to])]);
-      return `Added a list of ${log.length} ${log.length === 1 ? "change" : "changes"} at your cursor.`;
+    work(async () => {
+      const entries = mine();
+      await host.insertTable([["Time", "Change", "From", "To"], ...entries.map((e) => [new Date(e.at).toLocaleString(), e.where ? `${e.issue} (${e.where})` : e.issue, e.from, e.to])]);
+      return `Added a list of ${plural(entries.length, "change")} at your cursor`;
     });
+  $("clear-log").onclick = () =>
+    confirmFirst("Clear the log?", "This removes the list of changes made to this document. The changes themselves stay.", "Clear log", () => {
+      saveLog(loadLog().filter((e) => e.doc !== docKey));
+      renderLog();
+      toast("Log cleared", { icon: "checkmark" });
+    });
+}
+
+const OXFORD: Record<string, string> = {
+  "": "Follows whichever the document uses most.",
+  always: "Red, green, and blue.",
+  never: "Red, green and blue.",
+};
+
+/** A switch that saves as soon as it is flipped. */
+function bindSwitch(box: HTMLInputElement, get: () => boolean, set: (on: boolean) => void) {
+  box.checked = get();
+  box.onchange = () => {
+    set(box.checked);
+    save();
+  };
 }
 
 function setUpSettings() {
-  document.querySelectorAll<HTMLInputElement>("[data-check]").forEach((box) => {
-    const id = box.dataset.check as CheckId;
-    box.checked = !!settings.enabled[id];
-    box.onchange = () => {
-      settings.enabled[id] = box.checked;
-      save();
-    };
-  });
-  const track = $<HTMLInputElement>("track");
-  track.checked = settings.track;
-  track.onchange = () => {
-    settings.track = track.checked;
-    save();
-  };
-  document.querySelectorAll<HTMLInputElement>('input[name="oxford"]').forEach((radio) => {
-    radio.checked = radio.value === (settings.oxford ?? "");
-    radio.onchange = () => {
-      settings.oxford = radio.value ? (radio.value as "always" | "never") : undefined;
-      save();
-    };
-  });
-  const auto = $<HTMLInputElement>("auto");
+  $("checks").replaceChildren(
+    ...CHECKS.map((c) => {
+      const row = clone("check-template");
+      part(row, ".check-icon").innerHTML = icon(c.icon);
+      part(row, ".check-label").textContent = c.label;
+      part(row, ".check-about").textContent = c.about;
+      bindSwitch(part<HTMLInputElement>(row, "input"), () => !!settings.enabled[c.id], (on) => (settings.enabled[c.id as CheckId] = on));
+      return row;
+    }),
+  );
+  bindSwitch($("track"), () => settings.track, (on) => (settings.track = on));
+  bindSwitch($("keep-quotes"), () => settings.keepQuotes !== false, (on) => (settings.keepQuotes = on));
   const seconds = $<HTMLInputElement>("auto-seconds");
-  auto.checked = settings.auto;
   seconds.value = String(settings.autoSeconds);
-  seconds.disabled = !settings.auto;
-  auto.onchange = () => {
-    settings.auto = auto.checked;
-    seconds.disabled = !auto.checked;
+  bindSwitch($("auto"), () => settings.auto, (on) => {
+    settings.auto = on;
     edited = false;
-    save();
-  };
+  });
   seconds.onchange = () => {
     const n = Math.round(Number(seconds.value));
-    settings.autoSeconds = Number.isFinite(n) ? Math.min(60, Math.max(2, n)) : DEFAULTS.autoSeconds;
+    settings.autoSeconds = Number.isFinite(n) && seconds.value.trim() ? Math.min(60, Math.max(2, n)) : DEFAULTS.autoSeconds;
     seconds.value = String(settings.autoSeconds);
     save();
   };
-  $("add-rule").onclick = () => openRuleModal(undefined, renderRules);
-  const share = $("share");
-  const shareToggle = $("share-toggle");
-  shareToggle.onclick = () => {
-    share.hidden = !share.hidden;
-    shareToggle.setAttribute("aria-expanded", String(!share.hidden));
-  };
+  // Typing the number is part of the sentence; it shouldn't also flip the switch the label belongs to.
+  seconds.onclick = (event) => event.preventDefault();
+
+  const example = $("oxford-example");
+  document.querySelectorAll<HTMLInputElement>('input[name="oxford"]').forEach((radio) => {
+    radio.checked = radio.value === (settings.oxford ?? "");
+    if (radio.checked) example.textContent = OXFORD[radio.value];
+    radio.onchange = () => {
+      settings.oxford = radio.value ? (radio.value as "always" | "never") : undefined;
+      example.textContent = OXFORD[radio.value];
+      save();
+    };
+  });
+
+  $("add-rule").onclick = () => openRuleModal(undefined);
   const file = $<HTMLInputElement>("import-file");
   $("import").onclick = () => file.click();
   file.onchange = async () => {
@@ -378,11 +550,11 @@ function setUpSettings() {
       const incoming = parseRules(await chosen.text());
       const names = new Set(incoming.map((r) => r.find.toLowerCase()));
       settings.rules = [...settings.rules.filter((r) => !names.has(r.find.toLowerCase())), ...incoming];
-      say(`${incoming.length} ${incoming.length === 1 ? "rule" : "rules"} imported.`);
-      save();
+      saveSettings(settings);
       renderRules();
+      toast(`Imported ${plural(incoming.length, "rule")}`, { icon: "checkmark" });
     } catch (error) {
-      say((error as Error).message);
+      toast((error as Error).message, { icon: "warning" });
     }
     file.value = "";
   };
@@ -394,51 +566,80 @@ function setUpSettings() {
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   };
   $("clear-ignored").onclick = () => {
-    settings.ignored = [];
-    save();
+    ignored = [];
+    void saveIgnored(ignored);
     renderIgnored();
-    say("Ignored issues will show at the next check.");
+    if (paras.length) void work(() => scan());
+    toast("Ignored issues are back", { icon: "checkmark" });
   };
+  $("insert-abbreviations").onclick = () =>
+    work(async () => {
+      const found = listAbbreviations(await host.read());
+      if (!found.length) return "No abbreviations are spelled out in the document, so there's nothing to list.";
+      await host.insertTable([["Abbreviation", "Meaning"], ...found.map((a) => [a.abbr, a.long])]);
+      return `Added a table of ${plural(found.length, "abbreviation")} at your cursor`;
+    });
+  $("version").textContent = `v${__APP_VERSION__}`;
   renderRules();
-  renderIgnored();
 }
 
-function show(view: "issues" | "settings") {
-  for (const name of ["issues", "settings"] as const) {
+function show(view: View) {
+  for (const name of VIEWS) {
+    const tab = $(`tab-${name}`);
     $(`view-${name}`).hidden = name !== view;
-    $(`tab-${name}`).setAttribute("aria-pressed", String(name === view));
+    tab.setAttribute("aria-selected", String(name === view));
+    tab.tabIndex = name === view ? 0 : -1;
   }
+}
+
+/** Tabs follow the ARIA pattern: click to choose, arrow keys to move between them. */
+function setUpTabs() {
+  VIEWS.forEach((name, i) => {
+    const tab = $(`tab-${name}`);
+    tab.onclick = () => show(name);
+    tab.onkeydown = (event) => {
+      const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+      if (!step) return;
+      const next = VIEWS[(i + step + VIEWS.length) % VIEWS.length];
+      show(next);
+      $(`tab-${next}`).focus();
+    };
+  });
 }
 
 function setTheme() {
   const office = typeof Office === "undefined" ? undefined : Office.context?.officeTheme?.bodyBackgroundColor;
   const rgb = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(office ?? "");
-  const dark = rgb
-    ? rgb.slice(1).reduce((sum, h) => sum + parseInt(h, 16), 0) < 384
-    : matchMedia("(prefers-color-scheme: dark)").matches;
+  const dark = rgb ? rgb.slice(1).reduce((sum, h) => sum + parseInt(h, 16), 0) < 384 : matchMedia("(prefers-color-scheme: dark)").matches;
   document.documentElement.classList.toggle("dark", dark);
 }
 
+function banner(text: string) {
+  $("banner-text").textContent = text;
+  $("banner").hidden = false;
+}
+
 function start(inWord: boolean) {
+  hydrateIcons(document.body);
   setTheme();
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", setTheme);
+  docKey = inWord ? Office.context.document.url || "untitled" : "preview";
+  ignored = loadIgnored();
+  setUpTabs();
   setUpSettings();
-  setUpReports();
-  $("tab-issues").onclick = () => show("issues");
-  $("tab-settings").onclick = () => show("settings");
+  setUpLog();
+  renderIgnored();
   if (inWord && !Office.context.requirements.isSetSupported("WordApi", "1.4")) {
-    say("This version of Word is too old for Samewise. Try Word on the web or Microsoft 365.");
-    $<HTMLButtonElement>("run").hidden = true;
+    banner("This version of Word is too old for Samewise. Try Word on the web or Microsoft 365.");
+    $("run").hidden = true;
     return;
   }
   host = inWord ? new WordHost() : new DemoHost();
-  if (!inWord) say("Preview with sample text. Open this from Word to check a real document.");
+  if (!inWord) banner("Preview with sample text. Open Samewise from Word to check a real document.");
   setInterval(() => void watch(), 2000);
   $("run").onclick = () => {
     show("issues");
-    void work("Checking…", async () => {
-      await scan();
-      return summary();
-    });
+    void work(() => scan({ loading: true }));
   };
 }
 

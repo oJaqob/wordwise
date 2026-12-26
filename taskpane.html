@@ -8,163 +8,254 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <header>
-      <nav>
-        <button type="button" id="tab-issues" aria-pressed="true">Issues</button>
-        <button type="button" id="tab-settings" aria-pressed="false">Rules and settings</button>
+    <header class="sticky top-0 z-10 border-b border-line bg-bg">
+      <div class="flex items-center gap-2 px-3 pt-3 pb-1">
+        <img src="/assets/icon-32.png" alt="" width="20" height="20" class="flex-none" />
+        <span class="font-semibold">Samewise</span>
+        <button type="button" id="run" class="btn btn-primary ml-auto"><span data-icon="searchSparkle"></span><span id="run-label">Check document</span></button>
+      </div>
+      <nav role="tablist" aria-label="Samewise" class="flex px-1">
+        <button type="button" role="tab" class="tab" id="tab-issues" aria-controls="view-issues" aria-selected="true">
+          <span data-icon="grammar"></span>Issues<span class="badge" id="issue-count" hidden></span>
+        </button>
+        <button type="button" role="tab" class="tab" id="tab-log" aria-controls="view-log" aria-selected="false" tabindex="-1">
+          <span data-icon="historySmall"></span>Log
+        </button>
+        <button type="button" role="tab" class="tab" id="tab-settings" aria-controls="view-settings" aria-selected="false" tabindex="-1">
+          <span data-icon="settings"></span>Settings
+        </button>
       </nav>
-      <button type="button" id="run" class="primary">Check document</button>
     </header>
 
-    <p id="status" role="status"></p>
+    <div id="banner" role="status" class="mx-3 mt-3 flex items-start gap-2 rounded-panel border border-line bg-surface px-3 py-2 text-soft" hidden>
+      <span data-icon="info" class="mt-px"></span><span id="banner-text"></span>
+    </div>
 
-    <main id="view-issues">
-      <div id="intro">
-        <h1>Find what doesn't match</h1>
-        <p>Samewise looks for hyphens, capitals and abbreviations that change partway through a document, and applies your own wording rules.</p>
-        <p>Everything is checked on this device. Your document's text isn't sent anywhere.</p>
+    <main id="view-issues" role="tabpanel" aria-labelledby="tab-issues" class="p-3">
+      <section id="intro" class="mx-auto max-w-sm px-1 pt-6 pb-4">
+        <span data-icon="sparkle" class="block size-10 text-soft [&_svg]:size-full"></span>
+        <h1 class="mt-3 text-lg font-semibold">Find what doesn't match</h1>
+        <p class="mt-1 text-soft">Samewise spots the hyphens, capitals, numbers and abbreviations that drift partway through a document, and fixes them in a click.</p>
+        <ul class="mt-5 space-y-3">
+          <li class="flex gap-2.5"><span data-icon="grammar" class="mt-px text-soft"></span><span><b class="font-semibold">The whole document.</b> Main text, tables, headers, footers, footnotes and comments.</span></li>
+          <li class="flex gap-2.5"><span data-icon="quote" class="mt-px text-soft"></span><span><b class="font-semibold">Quotations stay as written.</b> What someone said keeps their spelling and contractions.</span></li>
+          <li class="flex gap-2.5"><span data-icon="bookLetter" class="mt-px text-soft"></span><span><b class="font-semibold">Your house style.</b> Add your own wording rules in Settings.</span></li>
+        </ul>
+        <p class="mt-6 flex items-center gap-1.5 text-xs text-soft"><span data-icon="lock"></span>Checked on this device. Your text isn't sent anywhere.</p>
+      </section>
+
+      <div id="loading" class="space-y-3" aria-hidden="true" hidden>
+        <div class="skeleton h-4 w-40"></div>
+        <div class="panel space-y-0">
+          <div class="space-y-2 p-3"><div class="skeleton h-4 w-3/5"></div><div class="skeleton h-3 w-4/5"></div><div class="skeleton h-3 w-2/3"></div></div>
+          <div class="space-y-2 p-3"><div class="skeleton h-4 w-1/2"></div><div class="skeleton h-3 w-3/4"></div></div>
+        </div>
+        <div class="panel"><div class="space-y-2 p-3"><div class="skeleton h-4 w-2/5"></div><div class="skeleton h-3 w-4/5"></div><div class="skeleton h-3 w-1/2"></div></div></div>
       </div>
-      <div id="issues"></div>
+
+      <section id="done" class="arrive px-1 pt-10 pb-6 text-center" hidden>
+        <span data-icon="done" class="mx-auto block size-14 text-success [&_svg]:size-full"></span>
+        <h1 class="mt-3 text-lg font-semibold" id="done-title"></h1>
+        <p class="mx-auto mt-1 max-w-xs text-soft" id="done-text"></p>
+        <p class="num mt-4 text-xs text-soft" id="done-stats"></p>
+      </section>
+
+      <p id="summary" class="num mb-3 text-xs text-soft" hidden></p>
+      <div id="issues" class="space-y-5"></div>
     </main>
 
-    <main id="view-settings" hidden>
+    <main id="view-log" role="tabpanel" aria-labelledby="tab-log" class="p-3" hidden>
+      <div id="log-tools" class="mb-3 flex flex-wrap items-center gap-2">
+        <p id="log-summary" class="num mr-auto text-xs text-soft"></p>
+        <button type="button" id="insert-log" class="btn"><span data-icon="table"></span>Add to document</button>
+        <button type="button" id="clear-log" class="btn btn-quiet btn-danger"><span data-icon="trash"></span>Clear</button>
+      </div>
+      <div id="log-list" class="space-y-4"></div>
+      <section id="log-empty" class="px-1 pt-10 pb-6 text-center" hidden>
+        <span data-icon="history" class="mx-auto block size-12 text-soft [&_svg]:size-full"></span>
+        <h1 class="mt-3 text-base font-semibold">No changes yet</h1>
+        <p class="mx-auto mt-1 max-w-xs text-soft">Every fix you make from Samewise shows up here with the time, so you can see what changed.</p>
+      </section>
+    </main>
+
+    <main id="view-settings" role="tabpanel" aria-labelledby="tab-settings" class="space-y-6 p-3" hidden>
       <section>
-        <h2>Your rules</h2>
-        <p class="hint">Words to swap for your own wording, such as “utilise” for “use”.</p>
-        <div id="rules"></div>
-        <div class="row">
-          <button type="button" id="add-rule">Add rule</button>
-          <button type="button" id="share-toggle" class="quiet" aria-expanded="false" aria-controls="share">Import or export</button>
-        </div>
-        <div class="row" id="share" hidden>
-          <button type="button" id="import">Import rules</button>
-          <button type="button" id="export">Export rules</button>
+        <h2 class="mb-2 font-semibold">Your rules</h2>
+        <p class="mb-2 text-soft">Words to swap for your preferred wording, such as “utilise” for “use”.</p>
+        <div id="rules" class="panel"></div>
+        <div class="mt-2 flex flex-wrap items-center gap-1">
+          <button type="button" id="add-rule" class="btn"><span data-icon="add"></span>Add rule</button>
+          <button type="button" id="import" class="btn btn-quiet"><span data-icon="import"></span>Import</button>
+          <button type="button" id="export" class="btn btn-quiet"><span data-icon="export"></span>Export</button>
           <input type="file" id="import-file" accept=".json,application/json" hidden />
         </div>
       </section>
 
       <section>
-        <h2>Checks</h2>
-        <label><input type="checkbox" data-check="hyphenation" /> Hyphenation</label>
-        <label><input type="checkbox" data-check="capitalisation" /> Capitalisation</label>
-        <label><input type="checkbox" data-check="abbreviations" /> Abbreviations</label>
-        <label><input type="checkbox" data-check="tense" /> Tense</label>
-        <label><input type="checkbox" data-check="dashes" /> Dashes and compounds</label>
-        <label><input type="checkbox" data-check="spelling" /> Spelling</label>
-        <label><input type="checkbox" data-check="style" /> Style</label>
-        <label><input type="checkbox" data-check="punctuation" /> Punctuation</label>
-        <label><input type="checkbox" data-check="headings" /> Headings</label>
-        <label><input type="checkbox" data-check="lists" /> Lists</label>
-        <label><input type="checkbox" data-check="tables" /> Tables</label>
-        <label><input type="checkbox" data-check="captions" /> Table and figure titles</label>
-        <label><input type="checkbox" data-check="formatting" /> Formatting</label>
-        <label><input type="checkbox" data-check="draft" /> Left in the text</label>
-        <label><input type="checkbox" data-check="spaces" /> Spaces</label>
-        <label><input type="checkbox" data-check="rules" /> Your rules</label>
-      </section>
-
-      <section>
-        <h2>Serial comma</h2>
-        <label><input type="radio" name="oxford" value="" /> Match the rest of the document</label>
-        <label><input type="radio" name="oxford" value="always" /> Always use it (red, green, and blue)</label>
-        <label><input type="radio" name="oxford" value="never" /> Never use it (red, green and blue)</label>
-      </section>
-
-      <section>
-        <h2>Automatic checking</h2>
-        <label><input type="checkbox" id="auto" /> Check when I stop typing</label>
-        <label class="inline" for="auto-seconds">Wait <input type="text" id="auto-seconds" inputmode="numeric" maxlength="2" autocomplete="off" /> seconds</label>
-      </section>
-
-      <section>
-        <h2>Changes</h2>
-        <label><input type="checkbox" id="track" /> Make fixes as tracked changes</label>
-      </section>
-
-      <section>
-        <h2>Reports</h2>
-        <p class="hint">Added to the document at your cursor.</p>
-        <div class="row">
-          <button type="button" id="insert-abbreviations">Table of abbreviations</button>
-          <button type="button" id="insert-log">List of changes</button>
+        <h2 class="mb-2 font-semibold">Behaviour</h2>
+        <div class="panel">
+          <label class="row cursor-pointer">
+            <span class="min-w-0 flex-1"><span class="block">Make fixes as tracked changes</span><span class="block text-xs text-soft">So you can review each one in Word.</span></span>
+            <input type="checkbox" role="switch" class="switch" id="track" />
+          </label>
+          <label class="row cursor-pointer">
+            <span class="min-w-0 flex-1"><span class="block">Leave quotations as written</span><span class="block text-xs text-soft">Words inside quotation marks and Quote styles keep the original spelling and contractions.</span></span>
+            <input type="checkbox" role="switch" class="switch" id="keep-quotes" />
+          </label>
+          <div class="row">
+            <label for="auto" class="min-w-0 flex-1 cursor-pointer">
+              Check again when I stop typing for
+              <input type="text" id="auto-seconds" class="field num mx-0.5 inline-block w-11 px-1 py-0 text-center" inputmode="numeric" maxlength="2" autocomplete="off" aria-label="Seconds to wait" />
+              seconds
+            </label>
+            <input type="checkbox" role="switch" class="switch" id="auto" />
+          </div>
         </div>
-        <p class="hint" id="log-count"></p>
       </section>
 
       <section>
-        <h2>Ignored issues</h2>
-        <p class="hint" id="ignored-count"></p>
-        <button type="button" id="clear-ignored">Show them again</button>
+        <h2 class="mb-2 font-semibold">Serial comma</h2>
+        <div class="segmented" role="radiogroup" aria-label="Serial comma">
+          <label><input type="radio" name="oxford" value="" />Match</label>
+          <label><input type="radio" name="oxford" value="always" />Always</label>
+          <label><input type="radio" name="oxford" value="never" />Never</label>
+        </div>
+        <p class="mt-1.5 text-xs text-soft" id="oxford-example"></p>
       </section>
+
+      <section>
+        <h2 class="mb-2 font-semibold">Checks</h2>
+        <div id="checks" class="panel"></div>
+      </section>
+
+      <section>
+        <h2 class="mb-2 font-semibold">Reports</h2>
+        <div class="panel">
+          <div class="row items-center">
+            <span class="min-w-0 flex-1"><span class="block">Table of abbreviations</span><span class="block text-xs text-soft">Every abbreviation the document spells out, added at your cursor.</span></span>
+            <button type="button" id="insert-abbreviations" class="btn"><span data-icon="table"></span>Add</button>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="mb-2 font-semibold">Ignored issues</h2>
+        <div class="panel">
+          <div class="row items-center">
+            <span class="min-w-0 flex-1" id="ignored-count"></span>
+            <button type="button" id="clear-ignored" class="btn">Show again</button>
+          </div>
+        </div>
+      </section>
+
+      <footer class="num border-t border-line pt-3 text-xs text-soft">
+        <p>Samewise <span id="version"></span>. Text boxes are checked in desktop Word only.</p>
+      </footer>
     </main>
+
+    <div id="toasts" class="pointer-events-none fixed inset-x-3 bottom-3 z-30 flex flex-col items-center gap-2" aria-live="polite"></div>
 
     <template id="group-template">
       <section class="group">
-        <h2></h2>
-        <div class="cards"></div>
+        <h2 class="mb-2 flex items-center gap-2 font-semibold"><span class="group-icon text-soft"></span><span class="group-title"></span><span class="badge group-count"></span></h2>
+        <div class="cards panel"></div>
       </section>
     </template>
 
     <template id="issue-template">
-      <article class="issue">
-        <h3></h3>
-        <p class="hint note"></p>
-        <fieldset class="options">
-          <legend>Use</legend>
+      <article class="issue arrive p-3">
+        <h3 class="font-semibold [overflow-wrap:anywhere]"></h3>
+        <p class="note mt-0.5 text-xs text-soft empty:hidden"></p>
+        <fieldset class="options mt-2.5">
+          <legend class="mb-1 text-xs text-soft">Use</legend>
+          <div class="segmented flex-wrap"></div>
         </fieldset>
-        <ul class="places"></ul>
-        <button type="button" class="more"></button>
-        <div class="row">
-          <button type="button" class="primary fix-all"></button>
-          <button type="button" class="ignore">Ignore</button>
+        <ul class="places mt-2 -mx-1.5"></ul>
+        <button type="button" class="more btn-link btn mt-0.5 min-h-7 font-normal"></button>
+        <div class="mt-2.5 flex flex-wrap items-center gap-2">
+          <button type="button" class="btn btn-primary fix-all min-w-0 [&>span:last-child]:truncate"><span data-icon="checkmark"></span><span class="fix-all-label"></span></button>
+          <button type="button" class="btn btn-quiet ignore text-soft"><span data-icon="eyeOff"></span>Ignore</button>
         </div>
       </article>
     </template>
 
     <template id="option-template">
-      <label class="option"><input type="radio" /> <span class="label"></span> <span class="count"></span></label>
+      <label class="option"><input type="radio" /><span class="label [overflow-wrap:anywhere]"></span><span class="count num ml-1 font-normal opacity-75"></span></label>
     </template>
 
     <template id="place-template">
-      <li>
-        <button type="button" class="go" title="Show in document"><span class="pre"></span><mark></mark><span class="post"></span></button>
-        <button type="button" class="fix">Fix</button>
+      <li class="flex items-start gap-1">
+        <button type="button" class="go flex-1 min-w-0 cursor-pointer rounded-control px-1.5 py-1 text-left text-xs text-soft [overflow-wrap:anywhere] hover:bg-fill" title="Show in document">
+          <span class="where chip mr-1 align-[1px]" hidden></span><span class="pre"></span><mark class="rounded-sm bg-mark px-px text-text"></mark><span class="post"></span>
+        </button>
+        <button type="button" class="fix btn btn-quiet min-h-7 px-2 text-xs font-semibold text-accent">Fix</button>
       </li>
     </template>
 
     <template id="rule-template">
-      <div class="rule">
-        <button type="button" class="summary" aria-haspopup="dialog">
-          <span class="find-text"></span><span class="arrow" aria-hidden="true">→</span><span class="use-text"></span>
-        </button>
-      </div>
+      <button type="button" class="summary flex w-full cursor-pointer items-baseline gap-2 bg-transparent px-3 py-2.5 text-left [overflow-wrap:anywhere] hover:bg-fill" aria-haspopup="dialog">
+        <span class="find-text font-semibold"></span><span class="text-soft" aria-hidden="true">→</span><span class="use-text"></span>
+      </button>
     </template>
 
-    <div id="modal" class="overlay" hidden>
-      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-        <h2 id="modal-title">Rule</h2>
-        <form id="rule-form" novalidate>
-          <label>Replace *
-            <input type="text" id="rule-find" maxlength="200" autocomplete="off" />
+    <template id="check-template">
+      <label class="row cursor-pointer">
+        <span class="check-icon mt-px text-soft"></span>
+        <span class="min-w-0 flex-1"><span class="check-label block"></span><span class="check-about block text-xs text-soft"></span></span>
+        <input type="checkbox" role="switch" class="switch" />
+      </label>
+    </template>
+
+    <template id="log-day-template">
+      <section>
+        <h2 class="mb-2 text-xs font-semibold text-soft"></h2>
+        <ol class="panel"></ol>
+      </section>
+    </template>
+
+    <template id="log-entry-template">
+      <li class="px-3 py-2.5">
+        <div class="flex items-baseline gap-2 text-xs text-soft"><time class="num"></time><span class="log-issue min-w-0 flex-1 truncate"></span><span class="where chip" hidden></span></div>
+        <p class="mt-1 [overflow-wrap:anywhere]"><del class="rounded-sm bg-strike px-0.5"></del> <span class="text-soft" aria-hidden="true">→</span> <ins class="rounded-sm bg-insert px-0.5 no-underline"></ins></p>
+      </li>
+    </template>
+
+    <div id="modal" class="fixed inset-0 z-20 flex items-center justify-center bg-black/40 p-3" hidden>
+      <div class="dialog max-h-full w-full max-w-sm overflow-auto rounded-panel border border-line bg-bg p-4 shadow-float" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <h2 id="modal-title" class="mb-3 text-base font-semibold">Rule</h2>
+        <form id="rule-form" class="space-y-3" novalidate>
+          <label class="block">Replace <span aria-hidden="true">*</span>
+            <input type="text" id="rule-find" class="field mt-1" maxlength="200" autocomplete="off" required />
           </label>
-          <label>With
-            <input type="text" id="rule-replace" placeholder="Leave empty to only flag it" autocomplete="off" />
+          <label class="block">With
+            <input type="text" id="rule-replace" class="field mt-1" placeholder="Leave empty to only flag it" autocomplete="off" />
           </label>
-          <label class="check"><input type="checkbox" id="rule-case" /> Match capital letters exactly</label>
-          <label class="check"><input type="checkbox" id="rule-similar" /> Also flag near misspellings of the preferred text</label>
-          <label class="check"><input type="checkbox" id="rule-wild" /> Use wildcards (* for any letters, ? for one)</label>
-          <p class="error" id="rule-error" role="alert" hidden>Enter the word or phrase to replace.</p>
-          <div class="row" id="rule-actions">
-            <button type="submit" class="primary">Save</button>
-            <button type="button" id="rule-cancel">Cancel</button>
-            <button type="button" id="rule-remove" class="danger">Remove</button>
+          <label class="flex gap-2"><input type="checkbox" id="rule-case" class="check" />Match capital letters exactly</label>
+          <label class="flex gap-2"><input type="checkbox" id="rule-similar" class="check" />Also flag near misspellings of the preferred text</label>
+          <label class="flex gap-2"><input type="checkbox" id="rule-wild" class="check" />Use wildcards (* for any letters, ? for one)</label>
+          <p class="text-xs text-danger" id="rule-error" role="alert" hidden>Enter the word or phrase to replace.</p>
+          <div class="flex flex-wrap gap-2 pt-1" id="rule-actions">
+            <button type="submit" class="btn btn-primary">Save</button>
+            <button type="button" id="rule-cancel" class="btn">Cancel</button>
+            <button type="button" id="rule-remove" class="btn btn-quiet btn-danger ml-auto"><span data-icon="trash"></span>Remove</button>
           </div>
-          <div class="row" id="rule-confirm" hidden>
-            <span>Remove this rule?</span>
-            <button type="button" id="rule-confirm-yes" class="danger">Remove</button>
-            <button type="button" id="rule-confirm-no">Keep</button>
+          <div class="flex flex-wrap items-center gap-2 pt-1" id="rule-confirm" hidden>
+            <span class="mr-auto">Remove this rule?</span>
+            <button type="button" id="rule-confirm-yes" class="btn btn-danger">Remove</button>
+            <button type="button" id="rule-confirm-no" class="btn">Keep</button>
           </div>
         </form>
+      </div>
+    </div>
+
+    <div id="confirm" class="fixed inset-0 z-20 flex items-center justify-center bg-black/40 p-3" hidden>
+      <div class="dialog w-full max-w-sm rounded-panel border border-line bg-bg p-4 shadow-float" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+        <h2 id="confirm-title" class="text-base font-semibold"></h2>
+        <p id="confirm-text" class="mt-1 text-soft"></p>
+        <div class="mt-4 flex justify-end gap-2">
+          <button type="button" id="confirm-no" class="btn">Cancel</button>
+          <button type="button" id="confirm-yes" class="btn btn-primary"></button>
+        </div>
       </div>
     </div>
 

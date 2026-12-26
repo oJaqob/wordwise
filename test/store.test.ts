@@ -1,0 +1,63 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULTS, loadIgnored, loadLog, loadSettings, saveIgnored, saveLog, type LogEntry } from "../src/store";
+
+function fakeStorage() {
+  const items = new Map<string, string>();
+  return {
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => void items.set(key, value),
+  };
+}
+
+beforeEach(() => {
+  vi.unstubAllGlobals();
+  vi.stubGlobal("localStorage", fakeStorage());
+});
+
+describe("settings", () => {
+  it("drops ignored issues saved by older versions, which now live in each document", () => {
+    localStorage.setItem("samewise.settings", JSON.stringify({ ignored: ["a"], track: true }));
+    const settings = loadSettings();
+    expect(settings).not.toHaveProperty("ignored");
+    expect(settings.track).toBe(true);
+    expect(settings.keepQuotes).toBe(DEFAULTS.keepQuotes);
+  });
+
+  it("falls back to the defaults when the saved settings are unreadable", () => {
+    localStorage.setItem("samewise.settings", "{not json");
+    expect(loadSettings()).toEqual(DEFAULTS);
+  });
+});
+
+describe("change log", () => {
+  const entry = (n: number): LogEntry => ({ at: String(n), doc: "d", issue: "Hyphenation", from: "e-mail", to: "email" });
+
+  it("keeps only the most recent 500 changes", () => {
+    saveLog(Array.from({ length: 510 }, (_, n) => entry(n)));
+    const log = loadLog();
+    expect(log).toHaveLength(500);
+    expect(log[0].at).toBe("10");
+    expect(log.at(-1)?.at).toBe("509");
+  });
+});
+
+describe("ignored issues", () => {
+  it("are saved in the document when running in Word", async () => {
+    const values = new Map<string, unknown>();
+    const settings = {
+      get: (key: string) => values.get(key),
+      set: (key: string, value: unknown) => void values.set(key, value),
+      saveAsync: (done: (result: { status: string }) => void) => done({ status: "succeeded" }),
+    };
+    vi.stubGlobal("Office", { context: { document: { settings } }, AsyncResultStatus: { Succeeded: "succeeded" } });
+    expect(await saveIgnored(["x"])).toBe(true);
+    expect(loadIgnored()).toEqual(["x"]);
+    expect(localStorage.getItem("samewise.ignored")).toBeNull();
+  });
+
+  it("start empty for a document that has none, even if this device has old ones", () => {
+    localStorage.setItem("samewise.ignored", JSON.stringify(["old"]));
+    vi.stubGlobal("Office", { context: { document: { settings: { get: () => undefined } } } });
+    expect(loadIgnored()).toEqual([]);
+  });
+});
