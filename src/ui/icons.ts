@@ -17,6 +17,7 @@ import dismiss from "@fluentui/svg-icons/icons/dismiss_20_regular.svg?raw";
 import footer from "@fluentui/svg-icons/icons/document_footer_20_regular.svg?raw";
 import header from "@fluentui/svg-icons/icons/document_header_20_regular.svg?raw";
 import table from "@fluentui/svg-icons/icons/document_table_20_regular.svg?raw";
+import desktop from "@fluentui/svg-icons/icons/desktop_20_regular.svg?raw";
 import eyeOff from "@fluentui/svg-icons/icons/eye_off_20_regular.svg?raw";
 import history from "@fluentui/svg-icons/icons/history_48_regular.svg?raw";
 import image from "@fluentui/svg-icons/icons/image_20_regular.svg?raw";
@@ -28,6 +29,8 @@ import note from "@fluentui/svg-icons/icons/note_20_regular.svg?raw";
 import noteEdit from "@fluentui/svg-icons/icons/note_edit_20_regular.svg?raw";
 import documentSearch from "@fluentui/svg-icons/icons/document_search_20_regular.svg?raw";
 import settings from "@fluentui/svg-icons/icons/settings_20_regular.svg?raw";
+import moon from "@fluentui/svg-icons/icons/weather_moon_20_regular.svg?raw";
+import sun from "@fluentui/svg-icons/icons/weather_sunny_20_regular.svg?raw";
 import spacebar from "@fluentui/svg-icons/icons/spacebar_20_regular.svg?raw";
 import table2 from "@fluentui/svg-icons/icons/table_simple_20_regular.svg?raw";
 import bullets from "@fluentui/svg-icons/icons/text_bullet_list_ltr_20_regular.svg?raw";
@@ -48,7 +51,7 @@ import historySmall from "@fluentui/svg-icons/icons/history_20_regular.svg?raw";
 const ICONS = {
   add, export: exportIcon, import: importIcon, arrow, bookLetter, done, checkmark, chevron, clock, comment, trash, dismiss,
   footer, header, table, eyeOff, history, historySmall, image, info, lightbulb, dash, lock, note, noteEdit, documentSearch,
-  settings, spacebar, table2, bullets, uppercase, changeCase, continuous, editStyle, grammar, heading, italic,
+  desktop, moon, sun, settings, spacebar, table2, bullets, uppercase, changeCase, continuous, editStyle, grammar, heading, italic,
   period, proofing, quote, textbox, warning,
 };
 export type IconName = keyof typeof ICONS;

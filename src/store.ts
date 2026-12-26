@@ -5,6 +5,7 @@ export interface Settings extends CheckConfig {
   track: boolean;
   auto: boolean;
   autoSeconds: number;
+  theme: "system" | "light" | "dark";
 }
 
 const KEY = "wordwise.settings";
@@ -20,6 +21,7 @@ export const DEFAULTS: Settings = {
   track: false,
   auto: false,
   autoSeconds: 5,
+  theme: "system",
   keepQuotes: true,
 };
 

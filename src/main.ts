@@ -601,11 +601,32 @@ function setUpTabs() {
   });
 }
 
+const THEMES = {
+  system: { next: "light", icon: "desktop", label: "Theme: match the system" },
+  light: { next: "dark", icon: "sun", label: "Theme: light" },
+  dark: { next: "system", icon: "moon", label: "Theme: dark" },
+} as const;
+
 function setTheme() {
   const office = typeof Office === "undefined" ? undefined : Office.context?.officeTheme?.bodyBackgroundColor;
   const rgb = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(office ?? "");
-  const dark = rgb ? rgb.slice(1).reduce((sum, h) => sum + parseInt(h, 16), 0) < 384 : matchMedia("(prefers-color-scheme: dark)").matches;
+  const system = rgb ? rgb.slice(1).reduce((sum, h) => sum + parseInt(h, 16), 0) < 384 : matchMedia("(prefers-color-scheme: dark)").matches;
+  const dark = settings.theme === "system" ? system : settings.theme === "dark";
   document.documentElement.classList.toggle("dark", dark);
+  const button = $("theme");
+  const current = THEMES[settings.theme] ?? THEMES.system;
+  button.innerHTML = icon(current.icon);
+  button.title = `${current.label}. Click to change.`;
+  button.setAttribute("aria-label", button.title);
+}
+
+function setUpTheme() {
+  $("theme").onclick = () => {
+    settings.theme = (THEMES[settings.theme] ?? THEMES.system).next;
+    setTheme();
+    if (saveSettings(settings)) toast(THEMES[settings.theme].label, { icon: THEMES[settings.theme].icon, id: "theme" });
+    else toast("Settings can't be kept here, so they'll last until you close this panel.", { icon: "warning", id: "saved" });
+  };
 }
 
 function banner(text: string) {
@@ -616,6 +637,7 @@ function banner(text: string) {
 function start(inWord: boolean) {
   hydrateIcons(document.body);
   setTheme();
+  setUpTheme();
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", setTheme);
   docKey = inWord ? Office.context.document.url || "untitled" : "preview";
   ignored = loadIgnored();
