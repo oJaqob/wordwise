@@ -38,6 +38,7 @@ const startsQuote = (text: string, at: number) =>
 /** Brackets and quotation marks that are opened and never closed, or the reverse. */
 function brackets(paras: Para[]): Issue[] {
   const open: Occurrence[] = [];
+  const backwards: Occurrence[] = [];
   paras.forEach((para, p) => {
     const text = para.text;
     const stack: { ch: string; at: number }[] = [];
@@ -48,6 +49,12 @@ function brackets(paras: Para[]): Issue[] {
         if (stack[stack.length - 1]?.ch === "‘" && endsQuote(text, at)) stack.pop();
       } else if (ch === "‘") {
         if (startsQuote(text, at)) stack.push({ ch, at });
+        else if (stack[stack.length - 1]?.ch === "‘" && !LETTER.test(text[at + 1] ?? "")) {
+          // A ‘ with nothing after it can't open a quotation: it is a closing mark typed after a space, which Word curled the wrong way.
+          stack.pop();
+          const from = /\s/.test(text[at - 1] ?? "") && at > 1 ? at - 1 : at;
+          backwards.push(occurrence(paras, p, from, at + 1));
+        }
       } else if (ch in PAIRS) stack.push({ ch, at });
       else if (CLOSERS.includes(ch)) {
         while (stack[stack.length - 1]?.ch === "‘") flag(stack.pop()!.at);
@@ -60,8 +67,22 @@ function brackets(paras: Para[]): Issue[] {
     const straight = text.split("").reduce<number[]>((a, c, i) => (c === '"' ? [...a, i] : a), []);
     if (straight.length % 2) flag(straight[straight.length - 1]);
   });
-  if (!open.length) return [];
+  const turned: Issue[] = backwards.length
+    ? [
+        {
+          key: "punctuation:wrong-way-quote",
+          check: "punctuation",
+          title: "Closing quotation mark facing the wrong way",
+          note: "A ‘ at the end of a quotation, usually typed after a space, so Word curled it as an opening mark.",
+          maybe: true,
+          occurrences: backwards,
+          options: [{ label: "Use ’ and remove the space", count: 0, replacements: backwards.map((at) => ({ at, with: "’" })) }],
+        },
+      ]
+    : [];
+  if (!open.length) return turned;
   return [
+    ...turned,
     {
       key: "punctuation:brackets",
       check: "punctuation",

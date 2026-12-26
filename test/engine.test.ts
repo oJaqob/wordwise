@@ -596,3 +596,13 @@ describe("quote placement", () => {
     expect(await fixed(s, issue, "Put them inside (“yes,”)")).toEqual(['He said "yes," then "no." She wrote "maybe," too.']);
   });
 });
+
+describe("closing quotation mark facing the wrong way", () => {
+  it("turns a stray ‘ at the end of a quotation into ’ and closes the quotation", async () => {
+    const t = ["She said ‘I’m so sorry’, ‘I really cannot calm down, ‘ and left."];
+    const issues = run("punctuation", t);
+    expect(issues.find((i) => i.key === "punctuation:brackets")).toBeUndefined();
+    const issue = issues.find((i) => i.key === "punctuation:wrong-way-quote")!;
+    expect(await fixed(t, issue, "Use ’ and remove the space")).toEqual(["She said ‘I’m so sorry’, ‘I really cannot calm down,’ and left."]);
+  });
+});
