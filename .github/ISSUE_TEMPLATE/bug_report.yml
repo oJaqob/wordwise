@@ -1,0 +1,32 @@
+name: Bug report
+description: Something Wordwise got wrong or missed
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Don't paste text from a private document.** Use a made-up sentence that shows the same problem.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you expected, and what Wordwise did instead.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example text
+      description: A made-up sentence that shows it.
+  - type: input
+    id: version
+    attributes:
+      label: Wordwise version
+      description: Shown at the bottom of Settings.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where you use Word
+      options: [Word on the web, Word for Windows, Word for Mac, Other]
+    validations:
+      required: true
