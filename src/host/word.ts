@@ -40,6 +40,9 @@ function runsOf(raw: string, words: Word.Range[]): Run[] | undefined {
   return runs.filter((r) => r.italic || r.sub || r.sup || r.highlight);
 }
 
+/** Smallest side, in points, of a picture that counts as a figure. */
+const MIN_FIGURE = 24;
+
 export class WordHost implements DocumentHost {
   private scanned: string[] = [];
 
@@ -66,7 +69,7 @@ export class WordHost implements DocumentHost {
       const fonts = items.map((p) => p.font);
       lists.forEach((l) => l?.load("level,listString"));
       cells.forEach((c) => c?.load("rowIndex,cellIndex"));
-      pictures.forEach((c) => c.load("items"));
+      pictures.forEach((c) => c.load("items/width,items/height"));
       fonts.forEach((f) => f.load("italic,subscript,superscript,highlightColor"));
       await context.sync();
 
@@ -106,7 +109,9 @@ export class WordHost implements DocumentHost {
         } else {
           last = { row: Infinity, col: Infinity };
         }
-        if (pictures[i].items.length) para.pictures = pictures[i].items.length;
+        // Rules, bullets and spacer images are pictures to Word but not figures to a reader.
+        const figures = pictures[i].items.filter((pic) => pic.width >= MIN_FIGURE && pic.height >= MIN_FIGURE).length;
+        if (figures) para.pictures = figures;
         const found = ranges.get(i);
         if (found) para.runs = runsOf(texts[i].value, found.items);
         return para;

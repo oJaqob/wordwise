@@ -103,3 +103,12 @@ it("reads where italic and highlighted words sit in a paragraph", async () => {
     ["note", false, true],
   ]);
 });
+
+it("counts a figure as a picture but not a horizontal rule or bullet image", async () => {
+  const word = fakeWord([[{ text: "" }], [{ text: "" }], [{ text: "" }]]);
+  word.items[0].inlinePictures.items = [{ width: 300, height: 200 }];
+  word.items[1].inlinePictures.items = [{ width: 450, height: 1.5 }];
+  word.items[2].inlinePictures.items = [{ width: 8, height: 8 }];
+  const read = await new WordHost().read();
+  expect(read.map((p) => p.pictures)).toEqual([1, undefined, undefined]);
+});
