@@ -26,27 +26,31 @@ export function check(paras: Para[], config: CheckConfig): Issue[] {
   const on = config.enabled;
   const prose = config.keepQuotes === false ? paras : withoutQuotes(paras);
   // Headers, footers, notes and comments are held to the same wording, but their layout is their own,
-  // and a comment is a note to the author, not printed text.
-  const blank = (skip: (p: Para) => boolean) => (paras.some(skip) ? paras.map((p) => (skip(p) ? { text: "" } : p)) : paras);
-  const body = blank((p) => !!p.part);
-  const printed = blank((p) => p.part?.kind === "comment");
+  // and a comment is a note to the author, not printed text. Headers and footers are page furniture: running
+  // titles and page numbers, not sentences, so only the checks on spelling and wording reach them.
+  const blank = (list: Para[], skip: (p: Para) => boolean) => (list.some(skip) ? list.map((p) => (skip(p) ? { text: "" } : p)) : list);
+  const body = blank(paras, (p) => !!p.part);
+  const printed = blank(paras, (p) => p.part?.kind === "comment");
+  const furniture = (p: Para) => p.part?.kind === "header" || p.part?.kind === "footer";
+  const sentences = blank(prose, furniture);
+  const typeset = blank(printed, furniture);
   const issues = [
     ...(on.rules ? checkRules(prose, config.rules) : []),
     ...(on.hyphenation ? checkHyphenation(prose) : []),
-    ...(on.capitalisation ? checkCapitalisation(prose) : []),
-    ...(on.tense ? checkTense(prose) : []),
+    ...(on.capitalisation ? checkCapitalisation(sentences) : []),
+    ...(on.tense ? checkTense(sentences) : []),
     ...(on.abbreviations ? [...checkAbbreviations(prose), ...checkAbbreviationForms(prose)] : []),
-    ...(on.dashes ? checkDashes(prose) : []),
-    ...(on.spelling ? [...checkSpelling(prose), ...checkNumbers(prose)] : []),
+    ...(on.dashes ? checkDashes(sentences) : []),
+    ...(on.spelling ? [...checkSpelling(prose), ...checkNumbers(sentences)] : []),
     ...(on.style ? checkStyle(prose) : []),
-    ...(on.punctuation ? [...checkSerialComma(prose, config), ...checkBrackets(printed)] : []),
+    ...(on.punctuation ? [...checkSerialComma(sentences, config), ...checkBrackets(typeset)] : []),
     ...(on.headings ? checkHeadings(body) : []),
     ...(on.lists ? checkLists(body) : []),
     ...(on.tables ? checkTables(body) : []),
     ...(on.captions ? checkCaptions(body) : []),
     ...(on.formatting ? checkFormatting(printed) : []),
     ...(on.draft ? checkDraft(printed) : []),
-    ...(on.spaces ? checkSpaces(printed) : []),
+    ...(on.spaces ? checkSpaces(typeset) : []),
   ];
   // Word finds a place by its text and how many times that text comes before it, quotations included.
   if (prose !== paras) {

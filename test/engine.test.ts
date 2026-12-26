@@ -472,3 +472,16 @@ describe("months", () => {
     expect(run("style", ["Oct 2024 and 5 Nov 2024."])).toEqual([]);
   });
 });
+
+describe("headers and footers", () => {
+  const footer = (text: string) => ({ text, part: { kind: "footer" as const, n: 1 } });
+  const all = { enabled: { hyphenation: true, spelling: true, tense: true, dashes: true, capitalisation: true, spaces: true } as Record<string, boolean>, rules: [] };
+  it("still holds a footer to the body's spelling", () => {
+    const issues = check([{ text: "Send an email." }, { text: "Send an email today." }, footer("Our e-mail policy")], all);
+    expect(issues[0].occurrences.map((o) => o.para)).toEqual([0, 1, 2]);
+  });
+  it("leaves wording style and layout checks out of footers", () => {
+    const issues = check([{ text: "Plain body text here." }, footer("Draft – Confidential  Page 1 of 2"), footer("we saw three birds and 5 cats")], all);
+    expect(issues).toEqual([]);
+  });
+});
