@@ -1,0 +1,80 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { StaleError } from "../src/host/types";
+import { visibleText, WordHost } from "../src/host/word";
+
+/**
+ * A small imitation of the parts of Word that WordHost uses, including tracked deletions staying
+ * findable. It checks our logic; it can't prove how Word itself behaves.
+ */
+type Run = { text: string; deleted?: boolean };
+function fakeWord(paragraphs: Run[][]) {
+  const doc = { mode: "Off", selected: "", modes: [] as string[] };
+  const live = (runs: Run[]) => runs.filter((r) => !r.deleted).map((r) => r.text).join("");
+  const items = paragraphs.map((runs) => ({
+    styleBuiltIn: "Normal",
+    getReviewedText: () => ({ value: live(runs) }),
+    search(text: string) {
+      const found = runs.flatMap((run) => {
+        const out: any[] = [];
+        for (let i = run.text.indexOf(text); i !== -1; i = run.text.indexOf(text, i + text.length)) {
+          const range = { text, run, i };
+          out.push({
+            ...range,
+            getReviewedText: () => ({ value: run.deleted ? "" : text }),
+            select: () => (doc.selected = `${text}@${i}`),
+            insertText: (value: string) => { edits.push({ run, i, length: text.length, value }); doc.modes.push(doc.mode); },
+          });
+        }
+        return out;
+      });
+      return { load() {}, items: found };
+    },
+  }));
+  const edits: { run: Run; i: number; length: number; value: string }[] = [];
+  const context = {
+    document: { body: { paragraphs: { load() {}, items } }, load() {}, get changeTrackingMode() { return doc.mode; }, set changeTrackingMode(m) { doc.mode = m; } },
+    async sync() {
+      for (const e of edits.splice(0).sort((a, b) => b.i - a.i)) e.run.text = e.run.text.slice(0, e.i) + e.value + e.run.text.slice(e.i + e.length);
+    },
+  };
+  vi.stubGlobal("Word", { run: (job: any) => job(context) });
+  return { doc, text: () => paragraphs.map(live) };
+}
+afterEach(() => vi.unstubAllGlobals());
+const at = (nth: number, text = "e-mail", para = 0) => ({ para, start: 0, end: 0, text, nth });
+
+it("changes only the chosen match, tracked, then restores the tracking mode", async () => {
+  const word = fakeWord([[{ text: "e-mail and e-mail and e-mail" }]]);
+  const host = new WordHost();
+  await host.read();
+  await host.replace([{ at: at(1), with: "email" }], true);
+  expect(word.text()).toEqual(["e-mail and email and e-mail"]);
+  expect(word.doc.modes).toEqual(["TrackAll"]);
+  expect(word.doc.mode).toBe("Off");
+});
+it("skips matches that are already deleted", async () => {
+  const word = fakeWord([[{ text: "e-mail", deleted: true }, { text: "an e-mail" }]]);
+  const host = new WordHost();
+  expect((await host.read())[0].text).toBe("an e-mail");
+  await host.replace([{ at: at(0), with: "email" }], true);
+  expect(word.text()).toEqual(["an email"]);
+});
+it("changes nothing if the document was edited since the check", async () => {
+  const runs = [{ text: "an e-mail" }];
+  const word = fakeWord([runs]);
+  const host = new WordHost();
+  await host.read();
+  runs[0].text = "one e-mail";
+  await expect(host.replace([{ at: at(0), with: "email" }], true)).rejects.toThrow(StaleError);
+  expect(word.text()).toEqual(["one e-mail"]);
+});
+
+describe("field codes", () => {
+  it("keeps what a field shows and drops its instructions", () => {
+    const raw = "See Section \u0013 REF _Ref1 \\r \\h \u00141.2\u0015 and \u0013 PAGEREF _Toc1 \\h \u0014 3\u0015.";
+    expect(visibleText(raw)).toBe("See Section 1.2 and  3.");
+  });
+  it("drops a field that has no result", () => {
+    expect(visibleText("a\u0013 TOC \\o \u0015b")).toBe("ab");
+  });
+});

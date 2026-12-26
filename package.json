@@ -1,0 +1,21 @@
+{
+  "name": "samewise",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build && node scripts/manifest.mjs",
+    "manifest": "node scripts/manifest.mjs",
+    "validate": "office-addin-manifest validate dist/manifest.xml"
+  },
+  "devDependencies": {
+    "@types/office-js": "^1.0.618",
+    "office-addin-manifest": "^3.0.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

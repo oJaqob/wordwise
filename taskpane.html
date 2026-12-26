@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Samewise</title>
+    <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header>
+      <nav>
+        <button type="button" id="tab-issues" aria-pressed="true">Issues</button>
+        <button type="button" id="tab-settings" aria-pressed="false">Rules and settings</button>
+      </nav>
+      <button type="button" id="run" class="primary">Check document</button>
+    </header>
+
+    <p id="status" role="status"></p>
+
+    <main id="view-issues">
+      <div id="intro">
+        <h1>Find what doesn't match</h1>
+        <p>Samewise looks for hyphens, capitals and abbreviations that change partway through a document, and applies your own wording rules.</p>
+        <p>Everything is checked on this device. Your document's text isn't sent anywhere.</p>
+      </div>
+      <div id="issues"></div>
+    </main>
+
+    <main id="view-settings" hidden>
+      <section>
+        <h2>Your rules</h2>
+        <p class="hint">Words to swap for your own wording, such as “utilise” for “use”.</p>
+        <div id="rules"></div>
+        <div class="row">
+          <button type="button" id="add-rule">Add rule</button>
+          <button type="button" id="share-toggle" class="quiet" aria-expanded="false" aria-controls="share">Import or export</button>
+        </div>
+        <div class="row" id="share" hidden>
+          <button type="button" id="import">Import rules</button>
+          <button type="button" id="export">Export rules</button>
+          <input type="file" id="import-file" accept=".json,application/json" hidden />
+        </div>
+      </section>
+
+      <section>
+        <h2>Checks</h2>
+        <label><input type="checkbox" data-check="hyphenation" /> Hyphenation</label>
+        <label><input type="checkbox" data-check="capitalisation" /> Capitalisation</label>
+        <label><input type="checkbox" data-check="abbreviations" /> Abbreviations</label>
+        <label><input type="checkbox" data-check="tense" /> Tense</label>
+        <label><input type="checkbox" data-check="rules" /> Your rules</label>
+      </section>
+
+      <section>
+        <h2>Automatic checking</h2>
+        <label><input type="checkbox" id="auto" /> Check when I stop typing</label>
+        <label class="inline" for="auto-seconds">Wait <input type="text" id="auto-seconds" inputmode="numeric" maxlength="2" autocomplete="off" /> seconds</label>
+      </section>
+
+      <section>
+        <h2>Changes</h2>
+        <label><input type="checkbox" id="track" /> Make fixes as tracked changes</label>
+      </section>
+
+      <section>
+        <h2>Ignored issues</h2>
+        <p class="hint" id="ignored-count"></p>
+        <button type="button" id="clear-ignored">Show them again</button>
+      </section>
+    </main>
+
+    <template id="group-template">
+      <section class="group">
+        <h2></h2>
+        <div class="cards"></div>
+      </section>
+    </template>
+
+    <template id="issue-template">
+      <article class="issue">
+        <h3></h3>
+        <p class="hint note"></p>
+        <fieldset class="options">
+          <legend>Use</legend>
+        </fieldset>
+        <ul class="places"></ul>
+        <button type="button" class="more"></button>
+        <div class="row">
+          <button type="button" class="primary fix-all"></button>
+          <button type="button" class="ignore">Ignore</button>
+        </div>
+      </article>
+    </template>
+
+    <template id="option-template">
+      <label class="option"><input type="radio" /> <span class="label"></span> <span class="count"></span></label>
+    </template>
+
+    <template id="place-template">
+      <li>
+        <button type="button" class="go" title="Show in document"><span class="pre"></span><mark></mark><span class="post"></span></button>
+        <button type="button" class="fix">Fix</button>
+      </li>
+    </template>
+
+    <template id="rule-template">
+      <div class="rule">
+        <button type="button" class="summary" aria-haspopup="dialog">
+          <span class="find-text"></span><span class="arrow" aria-hidden="true">→</span><span class="use-text"></span>
+        </button>
+      </div>
+    </template>
+
+    <div id="modal" class="overlay" hidden>
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <h2 id="modal-title">Rule</h2>
+        <form id="rule-form" novalidate>
+          <label>Replace *
+            <input type="text" id="rule-find" maxlength="200" autocomplete="off" />
+          </label>
+          <label>With
+            <input type="text" id="rule-replace" placeholder="Leave empty to only flag it" autocomplete="off" />
+          </label>
+          <label class="check"><input type="checkbox" id="rule-case" /> Match capital letters exactly</label>
+          <p class="error" id="rule-error" role="alert" hidden>Enter the word or phrase to replace.</p>
+          <div class="row" id="rule-actions">
+            <button type="submit" class="primary">Save</button>
+            <button type="button" id="rule-cancel">Cancel</button>
+            <button type="button" id="rule-remove" class="danger">Remove</button>
+          </div>
+          <div class="row" id="rule-confirm" hidden>
+            <span>Remove this rule?</span>
+            <button type="button" id="rule-confirm-yes" class="danger">Remove</button>
+            <button type="button" id="rule-confirm-no">Keep</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
