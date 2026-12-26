@@ -1,5 +1,5 @@
 // Writes dist/manifest.xml for the address the add-in is hosted at.
-// Usage: BASE_URL=https://samewise.example.com npm run build
+// Usage: BASE_URL=https://wordwise.example.com npm run build
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 const url = (process.env.BASE_URL || "https://localhost:3000").replace(/\/+$/, "");

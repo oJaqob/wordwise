@@ -1,4 +1,4 @@
-# Samewise
+# Wordwise
 
 A Word add-in that finds inconsistent hyphenation, capitalisation and abbreviations, and applies your own wording rules. Checking happens inside the panel; document text is not sent anywhere. The panel does load Microsoft's Office.js from Microsoft's servers, as every Office add-in must.
 
@@ -13,9 +13,9 @@ Open `http://<your server>:3000/taskpane.html`. Outside Word it uses sample text
 
 Word only loads add-ins over HTTPS. Deploy the `Dockerfile` (it serves on port 80 behind your proxy) with this build argument:
 
-    BASE_URL=https://samewise.yourdomain.com
+    BASE_URL=https://wordwise.yourdomain.com
 
-The build puts that address in the manifest, at `https://samewise.yourdomain.com/manifest.xml`. Without Docker, run `BASE_URL=https://... pnpm build` and serve `dist/`.
+The build puts that address in the manifest, at `https://wordwise.yourdomain.com/manifest.xml`. Without Docker, run `BASE_URL=https://... pnpm build` and serve `dist/`.
 
 Check the manifest with `pnpm validate` after building. This uses Microsoft's online service.
 
@@ -49,6 +49,6 @@ Rules files are JSON:
 - Needs Word on the web or Microsoft 365 (WordApi 1.4).
 - Footnotes and endnotes need WordApi 1.5. Text boxes are only read in Word for Windows and Mac (WordApiDesktop 1.2).
 - Resolved comments are skipped.
-- A table of contents isn't checked, and Samewise can't refresh it: after a heading changes, update it from References > Update Table.
+- A table of contents isn't checked, and Wordwise can't refresh it: after a heading changes, update it from References > Update Table.
 - Written for English.
 - Settings, your rules and the change log are kept per device. Ignored issues are saved in the document.

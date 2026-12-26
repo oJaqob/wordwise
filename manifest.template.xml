@@ -4,7 +4,7 @@
   <Version>1.0.0.0</Version>
   <ProviderName>Jacob Oakley</ProviderName>
   <DefaultLocale>en-GB</DefaultLocale>
-  <DisplayName DefaultValue="Samewise"/>
+  <DisplayName DefaultValue="Wordwise"/>
   <Description DefaultValue="Finds inconsistent hyphens, capitals and abbreviations, and applies your own wording rules."/>
   <IconUrl DefaultValue="__URL__/assets/icon-32.png"/>
   <HighResolutionIconUrl DefaultValue="__URL__/assets/icon-64.png"/>
@@ -30,14 +30,14 @@
         <DesktopFormFactor>
           <ExtensionPoint xsi:type="PrimaryCommandSurface">
             <OfficeTab id="TabReviewWord">
-              <Group id="Samewise.Group">
+              <Group id="Wordwise.Group">
                 <Label resid="Group.Label"/>
                 <Icon>
                   <bt:Image size="16" resid="Icon.16"/>
                   <bt:Image size="32" resid="Icon.32"/>
                   <bt:Image size="80" resid="Icon.80"/>
                 </Icon>
-                <Control xsi:type="Button" id="Samewise.Open">
+                <Control xsi:type="Button" id="Wordwise.Open">
                   <Label resid="Button.Label"/>
                   <Supertip>
                     <Title resid="Button.Label"/>
@@ -49,7 +49,7 @@
                     <bt:Image size="80" resid="Icon.80"/>
                   </Icon>
                   <Action xsi:type="ShowTaskpane">
-                    <TaskpaneId>Samewise.Pane</TaskpaneId>
+                    <TaskpaneId>Wordwise.Pane</TaskpaneId>
                     <SourceLocation resid="Pane.Url"/>
                   </Action>
                 </Control>
@@ -69,11 +69,11 @@
         <bt:Url id="Pane.Url" DefaultValue="__URL__/taskpane.html"/>
       </bt:Urls>
       <bt:ShortStrings>
-        <bt:String id="Group.Label" DefaultValue="Samewise"/>
+        <bt:String id="Group.Label" DefaultValue="Wordwise"/>
         <bt:String id="Button.Label" DefaultValue="Check consistency"/>
       </bt:ShortStrings>
       <bt:LongStrings>
-        <bt:String id="Button.Tip" DefaultValue="Open Samewise to find inconsistent hyphens, capitals and abbreviations."/>
+        <bt:String id="Button.Tip" DefaultValue="Open Wordwise to find inconsistent hyphens, capitals and abbreviations."/>
       </bt:LongStrings>
     </Resources>
   </VersionOverrides>

@@ -35,7 +35,7 @@ export function checkFormatting(paras: Para[]): Issue[] {
       key: `formatting:italic:${text}`,
       check: "formatting",
       title: `“${text}” is in italics in some places and not in others`,
-      note: "Samewise can't change formatting, so check each place yourself.",
+      note: "Wordwise can't change formatting, so check each place yourself.",
       maybe: true,
       occurrences: [...inItalics, ...plain],
       options: [],

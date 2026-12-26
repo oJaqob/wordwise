@@ -76,7 +76,7 @@ async function work(job: () => Promise<string | void>, { quiet = false } = {}) {
   } catch (error) {
     if (error instanceof StaleError) {
       await scan().catch(() => {});
-      result = "The document changed, so Samewise checked it again. Nothing was altered.";
+      result = "The document changed, so Wordwise checked it again. Nothing was altered.";
     } else {
       console.error(error);
       toast("Word couldn't do that. Check the document can be edited, then try again.", { icon: "warning" });
@@ -141,7 +141,7 @@ const CLEAN: [string, string][] = [
   ["Spotless.", "Not a single inconsistency in sight."],
   ["Everything matches.", "Every hyphen, capital and number agrees with itself."],
   ["Consistent from top to bottom.", "Nothing to change. Your readers will never know how hard that was."],
-  ["All in order.", "Samewise looked everywhere and couldn't find a thing to fix."],
+  ["All in order.", "Wordwise looked everywhere and couldn't find a thing to fix."],
 ];
 
 function render() {
@@ -555,7 +555,7 @@ function setUpSettings() {
   $("export").onclick = () => {
     const link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([JSON.stringify(settings.rules, null, 2)], { type: "application/json" }));
-    link.download = "samewise-rules.json";
+    link.download = "wordwise-rules.json";
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   };
@@ -624,12 +624,12 @@ function start(inWord: boolean) {
   setUpLog();
   renderIgnored();
   if (inWord && !Office.context.requirements.isSetSupported("WordApi", "1.4")) {
-    banner("This version of Word is too old for Samewise. Try Word on the web or Microsoft 365.");
+    banner("This version of Word is too old for Wordwise. Try Word on the web or Microsoft 365.");
     $("run").hidden = true;
     return;
   }
   host = inWord ? new WordHost() : new DemoHost();
-  if (!inWord) banner("Preview with sample text. Open Samewise from Word to check a real document.");
+  if (!inWord) banner("Preview with sample text. Open Wordwise from Word to check a real document.");
   setInterval(() => void watch(), 2000);
   $("run").onclick = () => {
     show("issues");

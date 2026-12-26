@@ -64,7 +64,7 @@ export function saveIgnored(keys: string[]): Promise<boolean> {
   return new Promise((resolve) => store.saveAsync((result) => resolve(result.status === Office.AsyncResultStatus.Succeeded)));
 }
 
-/** A change made from Samewise, for the log. `doc` tells documents apart, so each shows only its own. */
+/** A change made from Wordwise, for the log. `doc` tells documents apart, so each shows only its own. */
 export interface LogEntry {
   at: string;
   doc: string;

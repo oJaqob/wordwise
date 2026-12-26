@@ -113,7 +113,7 @@ export function checkTense(paras: Para[]): Issue[] {
       key: `tense:${para.text.slice(0, 40)}:${odd.map((o) => o.token.start).join(",")}`,
       check: "tense",
       title: `Mostly ${mainTense} tense, but ${odd.length === 1 ? "a sentence is" : `${odd.length} sentences are`} ${oddTense}`,
-      note: "Check whether the change of tense is deliberate. Samewise reads tense from common verbs, so it can misjudge a sentence.",
+      note: "Check whether the change of tense is deliberate. Wordwise reads tense from common verbs, so it can misjudge a sentence.",
       maybe: true,
       occurrences: odd.map((o) => occurrence(paras, p, o.token.start, o.token.end)),
       options: [],
