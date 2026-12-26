@@ -41,6 +41,9 @@ const CONTRACTIONS: [string, string][] = [
   ["we have", "we’ve"], ["they have", "they’ve"], ["I am", "I’m"], ["we will", "we’ll"], ["they will", "they’ll"],
 ];
 
+/** Pairs that are a choice of word, not British against American: both are fine, so mixing them is only worth a look. */
+const WORD_CHOICE = new Set(["whilst", "towards", "amongst"]);
+
 /** Consistency between two spellings, or among a few. `key` names each pair for the issue. */
 function pairIssues(paras: Para[], pairs: [string, string][], kind: string, check: Issue["check"], names: [string, string]) {
   const issues: Issue[] = [];
@@ -57,8 +60,8 @@ function pairIssues(paras: Para[], pairs: [string, string][], kind: string, chec
       key: `${check}:${kind}:${a}`,
       check,
       title: `${a} / ${b}`,
-      note: `${names[0]} and ${names[1]} spellings are both used.`,
-      maybe: false,
+      note: WORD_CHOICE.has(a) ? "Both forms are used. Either is correct, but a document reads more evenly with one." : `${names[0]} and ${names[1]} spellings are both used.`,
+      maybe: WORD_CHOICE.has(a),
       occurrences: [...as, ...bs],
       options: formOptions(forms, (at, label) => adaptCase(at.text, label)),
     });

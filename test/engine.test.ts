@@ -617,3 +617,14 @@ describe("closing quotation mark missing", () => {
     expect(issues.find((i) => i.key === "punctuation:brackets")).toBeUndefined();
   });
 });
+
+describe("while and whilst", () => {
+  it("flags both being used as a word choice, not a British and American spelling", () => {
+    const [issue] = run("spelling", ["We waited while it rained.", "Whilst we waited, it rained."]).filter((i) => i.key === "spelling:variant:whilst");
+    expect(issue.maybe).toBe(true);
+    expect(issue.note).not.toMatch(/American/);
+  });
+  it("leaves a document that only says whilst alone", () => {
+    expect(run("spelling", ["Whilst we waited, it rained."]).map((i) => i.key)).not.toContain("spelling:variant:whilst");
+  });
+});
