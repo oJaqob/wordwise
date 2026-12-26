@@ -106,4 +106,6 @@ export interface CheckConfig {
   oxford?: "always" | "never";
   /** Leave the wording inside quotation marks as written. On unless set to false. */
   keepQuotes?: boolean;
+  /** Grammar suggestions to reword with a stronger word ("very cold" to "freezing"). Off unless set to true. */
+  stronger?: boolean;
 }

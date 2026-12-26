@@ -13,6 +13,12 @@ const paras = (...texts: string[]): Para[] => texts.map((text) => ({ text }));
 const grammar = (list: Para[], keepQuotes = true) => checkGrammar(list, linter, { keepQuotes });
 
 describe("grammar", () => {
+  it("leaves out suggestions for a more vivid word unless asked for", async () => {
+    const list = paras("My house remained very cold.");
+    expect(await checkGrammar(list, linter, {})).toEqual([]);
+    expect((await checkGrammar(list, linter, { stronger: true })).length).toBeGreaterThan(0);
+  });
+
   it("groups the same mistake and fixes every place it appears", async () => {
     const issues = await grammar(paras("She could of left.", "We could of stayed."));
     const issue = issues.find((i) => i.title === "could of → could have");

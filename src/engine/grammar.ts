@@ -28,7 +28,7 @@ interface Found {
 }
 
 /** Finds grammar mistakes with the given Harper linter. Text in quotations is left as written, as for the wording checks. */
-export async function checkGrammar(paras: Para[], linter: Pick<Linter, "lint">, config: Pick<CheckConfig, "keepQuotes"> = {}): Promise<Issue[]> {
+export async function checkGrammar(paras: Para[], linter: Pick<Linter, "lint">, config: Pick<CheckConfig, "keepQuotes" | "stronger"> = {}): Promise<Issue[]> {
   const prose = config.keepQuotes === false ? paras : withoutQuotes(paras);
   // Page furniture, comments and contents entries aren't sentences someone reads as prose.
   const skip = (p: Para) => p.contents || p.part?.kind === "header" || p.part?.kind === "footer" || p.part?.kind === "comment";
@@ -49,6 +49,8 @@ export async function checkGrammar(paras: Para[], linter: Pick<Linter, "lint">, 
   for (const lint of await linter.lint(text, { language: "plaintext" })) {
     const kind = lint.lint_kind();
     if (LEFT_OUT.has(kind)) continue;
+    // "Enhancement" is Harper nudging toward a more vivid word, which reads as exaggeration to many writers.
+    if (kind === "Enhancement" && !config.stronger) continue;
     const { start, end } = lint.span();
     const para = findPara(starts, start);
     const offset = starts[para];

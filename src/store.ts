@@ -21,6 +21,7 @@ export const DEFAULTS: Settings = {
   auto: false,
   autoSeconds: 5,
   keepQuotes: true,
+  stronger: false,
 };
 
 const read = <T>(key: string, fallback: T): T => {

@@ -22,6 +22,7 @@ describe("settings", () => {
     expect(settings).not.toHaveProperty("ignored");
     expect(settings.track).toBe(true);
     expect(settings.keepQuotes).toBe(DEFAULTS.keepQuotes);
+    expect(settings.stronger).toBe(false);
   });
 
   it("keeps settings saved under the old name, and moves them on the next save", () => {

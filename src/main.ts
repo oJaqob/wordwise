@@ -516,6 +516,7 @@ function setUpSettings() {
     }),
   );
   bindSwitch($("track"), () => settings.track, (on) => (settings.track = on));
+  bindSwitch($("stronger"), () => settings.stronger === true, (on) => (settings.stronger = on));
   bindSwitch($("keep-quotes"), () => settings.keepQuotes !== false, (on) => (settings.keepQuotes = on));
   const seconds = $<HTMLInputElement>("auto-seconds");
   seconds.value = String(settings.autoSeconds);
