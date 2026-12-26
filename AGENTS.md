@@ -1,6 +1,6 @@
 # Wordwise
 
-A Word add-in that checks a document for inconsistencies (hyphenation, capitalisation, abbreviations, punctuation, numbers, spelling variety) applies the user's own wording rules, and checks grammar on the device with [Harper](https://github.com/Automattic/harper).
+A free, open-source alternative to PerfectIt: a Word add-in that checks a document for inconsistencies (hyphenation, capitalisation, abbreviations, punctuation, numbers, spelling variety) applies the user's own wording rules, and checks grammar on the device with [Harper](https://github.com/Automattic/harper).
 
 ## Commands
 
