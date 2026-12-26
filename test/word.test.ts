@@ -19,6 +19,7 @@ function fakeWord(paragraphs: Run[][]) {
     getTextRanges: (): any => ({ load() {}, items: [] }),
     getReviewedText: () => ({ value: live(runs) }),
     search(text: string) {
+      if (text.length > 255) throw new Error("SearchStringInvalid");
       const found = runs.flatMap((run) => {
         const out: any[] = [];
         for (let i = run.text.indexOf(text); i !== -1; i = run.text.indexOf(text, i + text.length)) {
@@ -27,6 +28,7 @@ function fakeWord(paragraphs: Run[][]) {
             ...range,
             getReviewedText: () => ({ value: run.deleted ? "" : text }),
             select: () => (doc.selected = `${text}@${i}`),
+            expandTo: (end: { text: string; i: number }) => ({ select: () => (doc.selected = `${i}-${end.i + end.text.length}`) }),
             insertText: (value: string) => { edits.push({ run, i, length: text.length, value }); doc.modes.push(doc.mode); },
           });
         }
@@ -111,4 +113,13 @@ it("counts a figure as a picture but not a horizontal rule or bullet image", asy
   word.items[2].inlinePictures.items = [{ width: 8, height: 8 }];
   const read = await new WordHost().read();
   expect(read.map((p) => p.pictures)).toEqual([1, undefined, undefined]);
+});
+
+it("selects a paragraph longer than Word's search limit", async () => {
+  const long = `${"alpha ".repeat(60)}omega`;
+  const word = fakeWord([[{ text: long }]]);
+  const host = new WordHost();
+  await host.read();
+  await host.select({ para: 0, start: 0, end: long.length, text: long, nth: 0 });
+  expect(word.doc.selected).toBe(`0-${long.length}`);
 });

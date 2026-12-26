@@ -43,6 +43,10 @@ function runsOf(raw: string, words: Word.Range[]): Run[] | undefined {
 /** Smallest side, in points, of a picture that counts as a figure. */
 const MIN_FIGURE = 24;
 
+/** Word's search accepts at most 255 characters. */
+const MAX_SEARCH = 240;
+const splitEnds = (text: string) => (text.length > MAX_SEARCH ? [text.slice(0, MAX_SEARCH / 2), text.slice(-MAX_SEARCH / 2)] : [text]);
+
 export class WordHost implements DocumentHost {
   private scanned: string[] = [];
 
@@ -163,25 +167,32 @@ export class WordHost implements DocumentHost {
 
     const indexes = [...new Set(wanted.map((w) => w.para))];
     const now = indexes.map((i) => paragraphs.items[i].getReviewedText("Current"));
-    const searches = new Map<string, Word.RangeCollection>();
+    // Word's search takes at most 255 characters, so a long span is found by its two ends.
+    type Found = { ends: Word.RangeCollection[] };
+    const searches = new Map<string, Found>();
     for (const w of wanted) {
       const key = `${w.para}:${w.text}`;
       if (searches.has(key)) continue;
-      const found = paragraphs.items[w.para].search(searchText(w.text), { matchCase: true });
-      found.load("items/text");
-      searches.set(key, found);
+      const ends = splitEnds(w.text).map((part) => {
+        const found = paragraphs.items[w.para].search(searchText(part), { matchCase: true });
+        found.load("items/text");
+        return found;
+      });
+      searches.set(key, { ends });
     }
     await context.sync();
     if (indexes.some((i, n) => now[n].value !== this.scanned[i])) throw new StaleError();
 
     // Word also matches deleted text and straight quotes for curly ones. Keep exact, live matches only.
-    const live = new Map([...searches].map(([key, found]) => [key, found.items.map((r) => r.getReviewedText("Current"))]));
+    const live = new Map([...searches].map(([key, { ends: found }]) => [key, found.map((c) => c.items.map((r) => r.getReviewedText("Current")))]));
     await context.sync();
     return wanted.map((w) => {
       const key = `${w.para}:${w.text}`;
-      const range = searches.get(key)!.items.filter((_, i) => live.get(key)![i].value === w.text)[w.nth];
-      if (!range) throw new StaleError();
-      return range;
+      const matches = splitEnds(w.text).map((part, e) => searches.get(key)!.ends[e].items.filter((_, i) => live.get(key)![e][i].value === part));
+      const first = matches[0][w.nth];
+      const last = matches[matches.length - 1][w.nth];
+      if (!first || !last) throw new StaleError();
+      return first === last ? first : first.expandTo(last);
     });
   }
 }
