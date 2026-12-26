@@ -119,7 +119,12 @@ export function checkStyle(paras: Para[]): Issue[] {
 /** Repeated spaces and spaces in the wrong place. Tabs are layout (a footer's left, centre and right), so they are left alone. */
 export function checkSpaces(paras: Para[]): Issue[] {
   const doubles = find(paras, /(?<=\S) {2,}(?=\S)/g).map((h) => h.occ);
-  const before = find(paras, /(?<=\p{L}) +(?=[,;:.!?])/gu).map((h) => h.occ);
+  // A space before a closing quotation mark. A ’ only counts as closing where the paragraph opened one with ‘, since it is also an apostrophe.
+  const closing = [
+    ...find(paras, /(?<=[\p{L}\p{N},.;:!?]) +(?=”)/gu),
+    ...find(paras, /(?<=[\p{L}\p{N},.;:!?]) +(?=’(?!\p{L}))/gu).filter((h) => paras[h.occ.para].text.includes("‘")),
+  ].map((h) => h.occ);
+  const before = [...find(paras, /(?<=\p{L}) +(?=[,;:.!?])/gu).map((h) => h.occ), ...closing];
   const trailing = find(paras, / +$/g).map((h) => h.occ);
   const make = (key: string, title: string, occs: typeof doubles, to: string) =>
     occs.length

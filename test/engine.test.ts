@@ -557,6 +557,15 @@ describe("contractions in a formal document", () => {
   });
 });
 
+describe("space before a closing quotation mark", () => {
+  it("removes the space, and leaves an apostrophe alone", async () => {
+    const t = ["He said ‘let go’, ‘I really cannot calm down, ’ and “wait ” then left. They’re done ’til noon ’."];
+    const issue = run("spaces", t).find((i) => i.key === "spaces:before")!;
+    expect(issue.occurrences).toHaveLength(3);
+    expect(await fixed(t, issue, "Remove")).toEqual(["He said ‘let go’, ‘I really cannot calm down,’ and “wait” then left. They’re done ’til noon’."]);
+  });
+});
+
 describe("repeated words", () => {
   it("flags a word written twice in a row and removes the second", async () => {
     const t = ["Red and and blue. The the end, and we won."];
