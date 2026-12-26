@@ -26,10 +26,9 @@ import dash from "@fluentui/svg-icons/icons/line_horizontal_1_dash_dot_dash_20_r
 import lock from "@fluentui/svg-icons/icons/lock_closed_20_regular.svg?raw";
 import note from "@fluentui/svg-icons/icons/note_20_regular.svg?raw";
 import noteEdit from "@fluentui/svg-icons/icons/note_edit_20_regular.svg?raw";
-import searchSparkle from "@fluentui/svg-icons/icons/search_sparkle_20_regular.svg?raw";
+import documentSearch from "@fluentui/svg-icons/icons/document_search_20_regular.svg?raw";
 import settings from "@fluentui/svg-icons/icons/settings_20_regular.svg?raw";
 import spacebar from "@fluentui/svg-icons/icons/spacebar_20_regular.svg?raw";
-import sparkle from "@fluentui/svg-icons/icons/sparkle_48_regular.svg?raw";
 import table2 from "@fluentui/svg-icons/icons/table_simple_20_regular.svg?raw";
 import bullets from "@fluentui/svg-icons/icons/text_bullet_list_ltr_20_regular.svg?raw";
 import uppercase from "@fluentui/svg-icons/icons/text_case_uppercase_20_regular.svg?raw";
@@ -48,8 +47,8 @@ import historySmall from "@fluentui/svg-icons/icons/history_20_regular.svg?raw";
 
 const ICONS = {
   add, export: exportIcon, import: importIcon, arrow, bookLetter, done, checkmark, chevron, clock, comment, trash, dismiss,
-  footer, header, table, eyeOff, history, historySmall, image, info, lightbulb, dash, lock, note, noteEdit, searchSparkle,
-  settings, spacebar, sparkle, table2, bullets, uppercase, changeCase, continuous, editStyle, grammar, heading, italic,
+  footer, header, table, eyeOff, history, historySmall, image, info, lightbulb, dash, lock, note, noteEdit, documentSearch,
+  settings, spacebar, table2, bullets, uppercase, changeCase, continuous, editStyle, grammar, heading, italic,
   period, proofing, quote, textbox, warning,
 };
 export type IconName = keyof typeof ICONS;
