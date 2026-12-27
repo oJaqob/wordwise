@@ -23,6 +23,10 @@ describe("grammar", () => {
     expect(await grammar(paras("We sat in A&E for hours.", "See Harassment Act 1997, ss.1 and 2."))).toEqual([]);
   });
 
+  it("accepts 'told to me' and 'I am unsure', which Harper wrongly flags", async () => {
+    expect(await grammar(paras("Report what was told to me.", "I am unsure what he said."))).toEqual([]);
+  });
+
   it("doesn't say 'overheard' clashes with its pronoun, but still catches a real clash", async () => {
     expect(await grammar(paras("She overheard me telling the officer."))).toEqual([]);
     expect((await grammar(paras("She go home."))).map((i) => i.title)).toEqual(["go → goes"]);

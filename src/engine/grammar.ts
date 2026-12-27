@@ -64,6 +64,9 @@ export async function checkGrammar(paras: Para[], linter: Pick<Linter, "lint">, 
     const fixes = lint.message().includes("missing space between words") ? all.slice(0, 1) : all;
     // Harper reads "overheard" as a bare verb ("over" + "heard") and says it clashes with its pronoun, with no fix to offer.
     if (kind === "Agreement" && !fixes.length && /^overheard$/i.test(at.text)) continue;
+    // "Told to me" is correct: Harper takes "told" for the start of "to tell someone", and its "missing a preposition" lint comes with nothing to fix.
+    if (/should not be preceded by the preposition/.test(lint.message()) && /\btold\s+$/i.test(paras[para].text.slice(0, at.start))) continue;
+    if (!fixes.length && lint.message().includes("missing a preposition")) continue;
     const after = paras[para].text.slice(at.end);
     // "A&E" is a name, not the article "a", and "ss." before a number is the abbreviation for "sections".
     if (/^A$/.test(at.text) && after.startsWith("&")) continue;
