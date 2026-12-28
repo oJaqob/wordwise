@@ -2,6 +2,7 @@ export type CheckId =
   | "grammar"
   | "hyphenation"
   | "dashes"
+  | "dates"
   | "spelling"
   | "abbreviations"
   | "style"
