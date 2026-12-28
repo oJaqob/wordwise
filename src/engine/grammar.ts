@@ -68,6 +68,8 @@ export async function checkGrammar(paras: Para[], linter: Pick<Linter, "lint">, 
     if (/should not be preceded by the preposition/.test(lint.message()) && /\btold\s+$/i.test(paras[para].text.slice(0, at.start))) continue;
     if (!fixes.length && lint.message().includes("missing a preposition")) continue;
     const after = paras[para].text.slice(at.end);
+    // "Their Right Care, Right Person policy": Harper stumbles on a capitalised name after "their" and offers "there".
+    if (/^their$/i.test(at.text) && /^\s+\p{Lu}/u.test(after)) continue;
     // "A&E" is a name, not the article "a", and "ss." before a number is the abbreviation for "sections".
     if (/^A$/.test(at.text) && after.startsWith("&")) continue;
     if (/^ss$/i.test(at.text) && /^\.\s*\d/.test(after)) continue;

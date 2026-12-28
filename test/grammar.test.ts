@@ -27,6 +27,10 @@ describe("grammar", () => {
     expect(await grammar(paras("Report what was told to me.", "I am unsure what he said."))).toEqual([]);
   });
 
+  it("accepts 'their' before a capitalised policy name", async () => {
+    expect(await grammar(paras("They would not attend due to their Right Care, Right Person policy."))).toEqual([]);
+  });
+
   it("doesn't say 'overheard' clashes with its pronoun, but still catches a real clash", async () => {
     expect(await grammar(paras("She overheard me telling the officer."))).toEqual([]);
     expect((await grammar(paras("She go home."))).map((i) => i.title)).toEqual(["go → goes"]);
