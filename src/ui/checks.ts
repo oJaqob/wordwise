@@ -10,7 +10,7 @@ export const CHECKS: { id: CheckId; label: string; about: string; icon: IconName
   { id: "abbreviations", label: "Abbreviations", about: "Abbreviations written more than one way (U.K., UK).", icon: "uppercase" },
   { id: "tense", label: "Tense", about: "Sentences that slip between past and present.", icon: "clock" },
   { id: "dashes", label: "Dashes and compounds", about: "Prefixes and compound numbers joined in different ways.", icon: "dash" },
-  { id: "commas", label: "Commas", about: "Opening words and clauses with no comma after them (However, For example, If we leave I will).", icon: "comma" },
+  { id: "commas", label: "Commas", about: "Opening words with no comma after them (However, For example).", icon: "comma" },
   { id: "dates", label: "Dates and times", about: "Dates and times joined in different ways (27/07/2025, 08:59 and 27/07/2025 @ 08:59).", icon: "calendar" },
   { id: "spelling", label: "Spelling", about: "British and American spellings, -ise and -ize, numbers as words or digits.", icon: "proofing" },
   { id: "style", label: "Style", about: "Decades, thousands, units and spacing written different ways.", icon: "editStyle" },
