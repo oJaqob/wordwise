@@ -3,6 +3,7 @@ export type CheckId =
   | "hyphenation"
   | "dashes"
   | "dates"
+  | "commas"
   | "spelling"
   | "abbreviations"
   | "style"

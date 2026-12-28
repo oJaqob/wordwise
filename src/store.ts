@@ -12,7 +12,7 @@ const KEY = "wordwise.settings";
 const legacy = (key: string) => key.replace(/^wordwise\./, "samewise.");
 
 export const DEFAULTS: Settings = {
-  enabled: { grammar: true, hyphenation: true, capitalisation: true, abbreviations: true, tense: true, rules: true, dashes: true, dates: true, spelling: true, style: true, punctuation: true, headings: true, lists: true, tables: true, captions: true, formatting: true, draft: true, spaces: true },
+  enabled: { grammar: true, hyphenation: true, capitalisation: true, abbreviations: true, tense: true, rules: true, dashes: true, dates: true, commas: true, spelling: true, style: true, punctuation: true, headings: true, lists: true, tables: true, captions: true, formatting: true, draft: true, spaces: true },
   rules: [
     { find: "in order to", replace: "to" },
     { find: "utilise", replace: "use" },

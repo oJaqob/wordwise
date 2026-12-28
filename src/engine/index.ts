@@ -1,6 +1,7 @@
 import { checkAbbreviationForms, checkAbbreviations } from "./abbreviations";
 import { checkCapitalisation } from "./capitalisation";
 import { checkCaptions } from "./captions";
+import { checkCommas } from "./commas";
 import { checkDashes } from "./dashes";
 import { checkDates } from "./dates";
 import { checkDraft } from "./draft";
@@ -43,6 +44,7 @@ export function check(paras: Para[], config: CheckConfig): Issue[] {
     ...(on.abbreviations ? [...checkAbbreviations(prose), ...checkAbbreviationForms(prose)] : []),
     ...(on.dashes ? checkDashes(sentences) : []),
     ...(on.spelling ? [...checkSpelling(prose), ...checkNumbers(sentences)] : []),
+    ...(on.commas ? checkCommas(sentences) : []),
     ...(on.dates ? checkDates(sentences) : []),
     ...(on.style ? checkStyle(prose) : []),
     ...(on.punctuation ? [...checkSerialComma(sentences, config), ...checkBrackets(typeset), ...checkQuoteMarks(typeset), ...checkQuotePlacement(typeset)] : []),

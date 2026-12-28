@@ -423,6 +423,19 @@ describe("date and time joins", () => {
   });
 });
 
+describe("commas", () => {
+  it("adds the comma after an opening word or phrase", async () => {
+    const t = ["However the panel met. For example the chair spoke; however it ended."];
+    const [issue] = run("commas", t);
+    expect(issue.occurrences.map((o) => o.text)).toEqual(["However", "For example", "however"]);
+    expect(await fixed(t, issue, "Add the commas")).toEqual(["However, the panel met. For example, the chair spoke; however, it ended."]);
+  });
+  it("leaves phrases that need no comma, and openers that already have one", () => {
+    const t = ["However, it ended. Instead of waiting we left. In addition to this we met. However you look at it we won."];
+    expect(run("commas", t)).toEqual([]);
+  });
+});
+
 describe("headers, footers, notes and comments", () => {
   it("holds a footnote to the document's wording", () => {
     const issues = check([{ text: "Send an email." }, { text: "Send an email." }, { text: "Or an e-mail.", part: { kind: "footnote", n: 1 } }], { enabled: { hyphenation: true }, rules: [] });

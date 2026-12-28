@@ -10,6 +10,7 @@ import bookLetter from "@fluentui/svg-icons/icons/book_letter_20_regular.svg?raw
 import done from "@fluentui/svg-icons/icons/checkmark_circle_48_regular.svg?raw";
 import checkmark from "@fluentui/svg-icons/icons/checkmark_20_regular.svg?raw";
 import chevron from "@fluentui/svg-icons/icons/chevron_down_20_regular.svg?raw";
+import comma from "@fluentui/svg-icons/icons/comma_20_regular.svg?raw";
 import calendar from "@fluentui/svg-icons/icons/calendar_ltr_20_regular.svg?raw";
 import clock from "@fluentui/svg-icons/icons/clock_20_regular.svg?raw";
 import comment from "@fluentui/svg-icons/icons/comment_text_20_regular.svg?raw";
@@ -48,7 +49,7 @@ import warning from "@fluentui/svg-icons/icons/warning_20_regular.svg?raw";
 import historySmall from "@fluentui/svg-icons/icons/history_20_regular.svg?raw";
 
 const ICONS = {
-  add, export: exportIcon, import: importIcon, arrow, bookLetter, done, checkmark, chevron, calendar, clock, comment, trash, dismiss,
+  add, export: exportIcon, import: importIcon, arrow, bookLetter, done, checkmark, chevron, calendar, comma, clock, comment, trash, dismiss,
   footer, header, table, eyeOff, history, historySmall, image, info, lightbulb, dash, lock, note, noteEdit, documentSearch,
   settings, spacebar, table2, bullets, uppercase, changeCase, continuous, editStyle, grammar, grammarError, heading, italic,
   period, proofing, quote, textbox, warning,
