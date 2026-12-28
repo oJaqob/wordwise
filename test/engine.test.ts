@@ -404,6 +404,10 @@ describe("number references", () => {
     const t = ["Under s.1(4) and ss.1 and 2 of the Act, and section 3, three people applied."];
     expect(run("spelling", t)).toEqual([]);
   });
+  it("doesn't count an incident or exhibit number as a number to spell out", () => {
+    const t = ["Two officers attended (Appendix A, incident 2) and three left (Exhibit 3, case 4)."];
+    expect(run("spelling", t)).toEqual([]);
+  });
 });
 
 describe("headers, footers, notes and comments", () => {

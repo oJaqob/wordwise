@@ -15,7 +15,7 @@ const WORD_RANGE_SEP = String.raw`(?:\s+to\s+|\s?[–-]\s?)`;
 
 /** Words that number what follows them: section 2, s.1(4), ss.1 and 2, page 3, Article 8. */
 const REFERENCE =
-  /(?:^|[^\p{L}])(?:ss?|pp?|paras?|arts?|regs?|cl|chs?|figs?|nos?|r|rr|sch|pt|vol|v|ch|section|sections|paragraph|paragraphs|clause|clauses|article|articles|chapter|chapters|page|pages|figure|figures|table|tables|rule|rules|regulation|regulations|schedule|schedules|part|parts|step|steps|item|items|appendix|annex|version|level|stage|phase|grade|year|volume|question|questions|box|note|notes)\.?\s*(?:\d+[\p{L}]?(?:\(\w+\))*\s*(?:,|and|or|to|&|–|-)\s*)*\(?$/iu;
+  /(?:^|[^\p{L}])(?:ss?|pp?|paras?|arts?|regs?|cl|chs?|figs?|nos?|r|rr|sch|pt|vol|v|ch|section|sections|paragraph|paragraphs|clause|clauses|article|articles|chapter|chapters|page|pages|figure|figures|table|tables|rule|rules|regulation|regulations|schedule|schedules|part|parts|step|steps|item|items|appendix|annex|version|level|stage|phase|grade|year|volume|question|questions|box|note|notes|incident|incidents|exhibit|exhibits|case|cases|event|entry|entries|example|line|lines|row|rows|column|slide|tab|document|statement|witness|interview)\.?\s*(?:\d+[\p{L}]?(?:\(\w+\))*\s*(?:,|and|or|to|&|–|-)\s*)*\(?$/iu;
 
 /** Whether the digit at `at` labels something (section 2) or sits in a reference (s.1(4)), rather than counting. */
 function isReference(text: string, at: number): boolean {
