@@ -1,6 +1,6 @@
 {
   "name": "wordwise",
-  "version": "0.16.3",
+  "version": "0.16.4",
   "private": true,
   "description": "A free, open-source alternative to PerfectIt: a Word add-in that checks a document for inconsistencies and grammar.",
   "license": "MIT",
