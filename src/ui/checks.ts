@@ -10,7 +10,7 @@ export const CHECKS: { id: CheckId; label: string; about: string; icon: IconName
   { id: "abbreviations", label: "Abbreviations", about: "Abbreviations written more than one way (U.K., UK).", icon: "uppercase" },
   { id: "tense", label: "Tense", about: "Sentences that slip between past and present.", icon: "clock" },
   { id: "dashes", label: "Dashes and compounds", about: "Prefixes and compound numbers joined in different ways.", icon: "dash" },
-  { id: "spelling", label: "Spelling", about: "British and American spellings, -ise and -ize, numbers as words or digits.", icon: "proofing" },
+  { id: "spelling", label: "Spelling", about: "British and American spellings, -ise and -ize, numbers as words or digits, and dates and times joined in different ways.", icon: "proofing" },
   { id: "style", label: "Style", about: "Decades, thousands, units and spacing written different ways.", icon: "editStyle" },
   { id: "punctuation", label: "Punctuation", about: "Serial commas, brackets or quotation marks left open, and full stops inside or outside quotes.", icon: "period" },
   { id: "headings", label: "Headings", about: "Headings in a mix of Title Case and Sentence case.", icon: "heading" },
