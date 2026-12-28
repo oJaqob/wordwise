@@ -410,6 +410,19 @@ describe("number references", () => {
   });
 });
 
+describe("date and time joins", () => {
+  const t = ["Seen on 21/03/2025, 17:47.", "Seen on 25/03/2025, 20:05.", "Seen on 27/07/2025 @ 08:59.", "Meeting on 1.2.2025 at noon."];
+  it("flags a date and time joined differently from the rest", async () => {
+    const [issue] = run("spelling", t);
+    expect(issue.title).toBe("Dates and times joined in different ways");
+    expect(issue.occurrences).toHaveLength(3);
+    expect(await fixed(t, issue, "Comma")).toEqual(["Seen on 21/03/2025, 17:47.", "Seen on 25/03/2025, 20:05.", "Seen on 27/07/2025, 08:59.", "Meeting on 1.2.2025 at noon."]);
+  });
+  it("leaves dates and times joined the same way alone", () => {
+    expect(run("spelling", ["On 21/03/2025, 17:47 and 25/03/2025, 20:05."])).toEqual([]);
+  });
+});
+
 describe("headers, footers, notes and comments", () => {
   it("holds a footnote to the document's wording", () => {
     const issues = check([{ text: "Send an email." }, { text: "Send an email." }, { text: "Or an e-mail.", part: { kind: "footnote", n: 1 } }], { enabled: { hyphenation: true }, rules: [] });
