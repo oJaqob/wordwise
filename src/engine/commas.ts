@@ -1,4 +1,4 @@
-import { find } from "./text";
+import { find, occurrence } from "./text";
 import type { Issue, Para } from "./types";
 
 /** Words and phrases that open a sentence and are set off by a comma: "However, the panel met." */
@@ -26,8 +26,44 @@ const NOT_AN_OPENER: Record<string, RegExp> = {
 const START = String.raw`(?<=^|[.!?]["”’)]*\s+)`;
 const ahead = String.raw`(?=\s+(\p{L}+))`;
 
+/** Words that start a clause which sets the scene for the main one: "If we cut contact, I will…". */
+const CLAUSE_OPENERS = "If|Unless|When|Whenever|Although|Though|While|Whilst|Once|Because|Since|Even if|Even though|As soon as|As long as|Provided that";
+const SUBJECT = "I|we|you|he|she|they|it";
+const AUXILIARY = String.raw`(?:will|would|can|could|shall|should|may|might|must|do|does|did|am|is|are|was|were|have|has|had|cannot|won[’']t|can[’']t|[’']ll)`;
+/** A word before the pronoun that means the pronoun starts a clause inside the first one: "If he says we should go, …". */
+const REPORTS = /^(?:says?|said|thinks?|thought|believes?|believed|knows?|knew|hopes?|hoped|feels?|felt|means?|meant|suggests?|suggested|shows?|showed|found|finds?|that|and|but|or|than|as|so|what|how|why|whether|when|if|because|while|where|which|who|see|saw|agree[sd]?|decides?|decided|expects?|expected|assume[sd]?|realis(?:e[sd]?)|realiz(?:e[sd]?)|remember(?:s|ed)?|told|tell|tells|ask(?:s|ed)?|promise[sd]?|ensure[sd]?|confirm(?:s|ed)?|say)$/i;
+
+/** A clause that opens a sentence and runs into the main one with no comma: "If we cut contact I will…". */
+function clauses(paras: Para[]): Issue[] {
+  const pattern = new RegExp(`${START}(${CLAUSE_OPENERS})((?:\\s+[\\p{L}’'-]+){2,14}?)\\s+(?=(?:${SUBJECT})\\s+${AUXILIARY}(?![\\p{L}]))`, "gu");
+  const hits = find(paras, pattern)
+    .filter((h) => !paras[h.occ.para].heading)
+    .flatMap((h) => {
+      const last = /([\p{L}’'-]+)$/u.exec(h.match[2])?.[1];
+      if (!last || REPORTS.test(last)) return [];
+      const end = h.occ.start + h.match[1].length + h.match[2].length;
+      return [occurrence(paras, h.occ.para, end - last.length, end)];
+    });
+  if (!hits.length) return [];
+  return [
+    {
+      key: "commas:clause",
+      check: "commas",
+      title: "Opening clause with no comma after it",
+      note: "A clause that opens a sentence is set off from the main one: “If we cut contact, I will wipe the debt.”",
+      maybe: true,
+      occurrences: hits,
+      options: [{ label: "Add the commas", count: 0, replacements: hits.map((at) => ({ at, with: `${at.text},` })) }],
+    },
+  ];
+}
+
 /** An opening word or phrase with no comma after it, such as "However the panel met". */
 export function checkCommas(paras: Para[]): Issue[] {
+  return [...openers(paras), ...clauses(paras)];
+}
+
+function openers(paras: Para[]): Issue[] {
   const phrase = OPENERS.map((o) => o.replace(/ /g, String.raw`\s+`)).join("|");
   const opening = find(paras, new RegExp(`${START}(${phrase})${ahead}`, "gu")).filter((h) => {
     const key = OPENERS.find((o) => o.replace(/ /g, " ") === h.match[1].replace(/\s+/g, " "));
