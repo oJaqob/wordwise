@@ -245,6 +245,6 @@ function hyphenRange(paras: Para[]): Issue[] {
   ];
 }
 
-export function checkNumbers(paras: Para[]): Issue[] {
-  return [...consistency(paras), ...overTen(paras), ...sentenceStart(paras), ...sideBySide(paras), ...rough(paras), ...largeRound(paras), ...hyphenRange(paras)];
+export function checkNumbers(paras: Para[], figures = true): Issue[] {
+  return [...consistency(paras), ...(figures ? overTen(paras) : []), ...sentenceStart(paras), ...sideBySide(paras), ...rough(paras), ...largeRound(paras), ...hyphenRange(paras)];
 }

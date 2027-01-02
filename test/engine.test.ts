@@ -466,6 +466,10 @@ describe("number style", () => {
     expect(issue.occurrences.map((o) => o.text)).toEqual(["3"]);
     expect(await fixed(t, issue, "Write as words")).toEqual(["Three officers attended. 15 more came later. 145 calls were received."]);
   });
+  it("leaves numbers in words when figures are switched off", () => {
+    const issues = check([{ text: "Fifteen came." }], { enabled: { spelling: true }, rules: [], figures: false });
+    expect(issues).toEqual([]);
+  });
   it("writes numbers above ten as figures", async () => {
     const t = ["Fifteen came, from ten to twenty were expected and twenty-one stayed. Nine left. One hundred and twenty watched fifteen 30-minute talks."];
     const issue = spelt(t).find((i) => i.key === "numbers:over-ten")!;

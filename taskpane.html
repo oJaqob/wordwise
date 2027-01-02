@@ -92,6 +92,16 @@
       </section>
 
       <section>
+        <h2 class="mb-2 font-semibold">This document</h2>
+        <div class="segmented" role="radiogroup" aria-label="Kind of document">
+          <label><input type="radio" name="profile" value="" />My settings</label>
+          <label><input type="radio" name="profile" value="formal" />Formal</label>
+          <label><input type="radio" name="profile" value="fiction" />Fiction</label>
+        </div>
+        <p class="mt-1.5 text-xs text-soft" id="profile-about"></p>
+      </section>
+
+      <section>
         <h2 class="mb-2 font-semibold">Behaviour</h2>
         <div class="panel">
           <div class="row flex-col gap-1.5">
@@ -105,6 +115,10 @@
           <label class="row cursor-pointer">
             <span class="min-w-0 flex-1"><span class="block">Leave quotations as written</span><span class="block text-xs text-soft">Words inside quotation marks and Quote styles keep the original spelling and contractions.</span></span>
             <input type="checkbox" role="switch" class="switch" id="keep-quotes" />
+          </label>
+          <label class="row cursor-pointer">
+            <span class="min-w-0 flex-1"><span class="block">Numbers above ten as figures</span><span class="block text-xs text-soft">Flags “fifteen” and suggests “15”. Part of Spelling.</span></span>
+            <input type="checkbox" role="switch" class="switch" id="figures" />
           </label>
           <label class="row cursor-pointer">
             <span class="min-w-0 flex-1"><span class="block">Suggest stronger words</span><span class="block text-xs text-soft">Grammar offers more vivid wording, such as “freezing” for “very cold”. Off by default.</span></span>

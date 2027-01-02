@@ -111,6 +111,8 @@ export interface CheckConfig {
   rules: Rule[];
   /** Serial comma: always, never, or (unset) whichever the document mostly uses. */
   oxford?: "always" | "never";
+  /** Write numbers above ten as figures. On unless set to false; stories usually keep them in words. */
+  figures?: boolean;
   /** Leave the wording inside quotation marks as written. On unless set to false. */
   keepQuotes?: boolean;
   /** Grammar suggestions to reword with a stronger word ("very cold" to "freezing"). Off unless set to true. */

@@ -44,7 +44,7 @@ export function check(paras: Para[], config: CheckConfig): Issue[] {
     ...(on.tense ? checkTense(sentences) : []),
     ...(on.abbreviations ? [...checkAbbreviations(prose), ...checkAbbreviationForms(prose)] : []),
     ...(on.dashes ? checkDashes(sentences) : []),
-    ...(on.spelling ? [...checkSpelling(prose), ...checkNumbers(sentences)] : []),
+    ...(on.spelling ? [...checkSpelling(prose), ...checkNumbers(sentences, config.figures !== false)] : []),
     ...(on.contractions ? checkContractions(prose) : []),
     ...(on.formal ? checkFormalWords(prose) : []),
     ...(on.wordy ? checkWordyPhrases(prose) : []),

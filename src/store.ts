@@ -1,4 +1,4 @@
-import type { CheckConfig, Rule } from "./engine";
+import type { CheckConfig, CheckId, Rule } from "./engine";
 
 /** Settings stay in this browser (or Word's own web view). Storage can be blocked, so every call is guarded. */
 export interface Settings extends CheckConfig {
@@ -22,7 +22,22 @@ export const DEFAULTS: Settings = {
   autoSeconds: 5,
   keepQuotes: true,
   stronger: false,
+  figures: true,
 };
+
+const everyCheck = (on: boolean) => Object.fromEntries(Object.keys(DEFAULTS.enabled).map((id) => [id, on])) as Record<CheckId, boolean>;
+
+/** Starting points for a kind of writing. They set what is checked, and leave rules and behaviour alone. */
+export const PRESETS = {
+  formal: { enabled: everyCheck(true), keepQuotes: true, stronger: true, figures: true },
+  // Informal words, contractions and long phrases are a narrator's or character's voice; italics often mark thoughts.
+  fiction: {
+    enabled: { ...everyCheck(true), contractions: false, formal: false, wordy: false, abbreviations: false, tables: false, captions: false, formatting: false },
+    keepQuotes: true,
+    stronger: false,
+    figures: false,
+  },
+} satisfies Record<string, Partial<Settings>>;
 
 const read = <T>(key: string, fallback: T): T => {
   try {
@@ -68,6 +83,34 @@ export function saveIgnored(keys: string[]): Promise<boolean> {
   const store = documentSettings();
   if (!store) return Promise.resolve(write(IGNORED, keys));
   store.set(IGNORED, keys);
+  return new Promise((resolve) => store.saveAsync((result) => resolve(result.status === Office.AsyncResultStatus.Succeeded)));
+}
+
+export type PresetName = keyof typeof PRESETS;
+/** The settings a preset covers. */
+export type Checking = Pick<Settings, "enabled" | "keepQuotes" | "stronger" | "figures">;
+/** The kind of writing a document was marked as, with any switches changed since. */
+export type Profile = Checking & { type: PresetName };
+
+const PROFILE = "wordwise.profile";
+
+export const checking = ({ enabled, keepQuotes, stronger, figures }: Checking): Checking => structuredClone({ enabled, keepQuotes, stronger, figures });
+
+/** Undefined when the document hasn't been marked, so the reader's own settings apply. */
+export function loadProfile(): Profile | undefined {
+  const store = documentSettings();
+  const saved: Profile | null | undefined = store ? store.get(PROFILE) : read<Profile | null>(PROFILE, null);
+  if (!saved || !Object.hasOwn(PRESETS, saved.type)) return undefined;
+  // A check added since the document was marked takes the preset's setting.
+  return { ...saved, enabled: { ...PRESETS[saved.type].enabled, ...saved.enabled } };
+}
+
+/** Marks the document, or unmarks it with undefined. Resolves false when that could not be kept. */
+export function saveProfile(profile: Profile | undefined): Promise<boolean> {
+  const store = documentSettings();
+  if (!store) return Promise.resolve(write(PROFILE, profile ?? null));
+  if (profile) store.set(PROFILE, profile);
+  else store.remove(PROFILE);
   return new Promise((resolve) => store.saveAsync((result) => resolve(result.status === Office.AsyncResultStatus.Succeeded)));
 }
 

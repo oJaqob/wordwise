@@ -3,7 +3,7 @@ import { DemoHost } from "./host/demo";
 import { StaleError, type DocumentHost } from "./host/types";
 import { WordHost } from "./host/word";
 import { grammarIssues } from "./grammar";
-import { DEFAULTS, loadIgnored, loadLog, loadSettings, parseRules, saveIgnored, saveLog, saveSettings, type LogEntry } from "./store";
+import { DEFAULTS, PRESETS, checking, loadIgnored, loadLog, loadProfile, loadSettings, parseRules, saveIgnored, saveLog, saveProfile, saveSettings, type LogEntry, type PresetName } from "./store";
 import { CHECKS, partName } from "./ui/checks";
 import { hydrateIcons, icon, type IconName } from "./ui/icons";
 
@@ -22,6 +22,9 @@ const VIEWS = ["issues", "log", "settings"] as const;
 type View = (typeof VIEWS)[number];
 
 const settings = loadSettings();
+/** Set when this document is marked as a kind of writing; `own` then holds the settings used everywhere else. */
+let profile: PresetName | undefined;
+let own = checking(settings);
 let host: DocumentHost;
 let docKey = "";
 let ignored: string[] = [];
@@ -61,7 +64,7 @@ function toast(text: string, options: { icon?: IconName; id?: string; action?: {
 }
 
 function save() {
-  if (saveSettings(settings)) toast("Saved", { icon: "checkmark", id: "saved" });
+  if (keepSettings()) toast("Saved", { icon: "checkmark", id: "saved" });
   else toast("Settings can't be kept here, so they'll last until you close this panel.", { icon: "warning", id: "saved" });
 }
 
@@ -233,7 +236,7 @@ function askHowToShow(then: () => void) {
 }
 
 function showChanges() {
-  document.querySelectorAll<HTMLInputElement>('input[name="changes"]').forEach((radio) => (radio.checked = radio.value === settings.changes));
+  document.querySelectorAll<HTMLInputElement>('input[name="changes"]').forEach((radio) => (radio.checked = radio.value === (settings.changes ?? "tracked")));
 }
 
 let cardCount = 0;
@@ -418,7 +421,7 @@ function openRuleModal(rule: Rule | undefined) {
   $("rule-remove").hidden = !rule;
   const close = openDialog($("modal"), find);
   const done = (message: string) => {
-    if (saveSettings(settings)) toast(message, { icon: "checkmark", id: "saved" });
+    if (keepSettings()) toast(message, { icon: "checkmark", id: "saved" });
     else save();
     close();
     renderRules();
@@ -537,6 +540,40 @@ function bindSwitch(box: HTMLInputElement, get: () => boolean, set: (on: boolean
   };
 }
 
+const ABOUT_PROFILE: Record<"" | PresetName, string> = {
+  "": "Uses the same settings as your other unmarked documents.",
+  formal: "Everything on. Informal words and wordy phrases change as soon as you check. Switches you change here stay with this document.",
+  fiction: "For stories and novels: keeps contractions, informal words and numbers in words. Switches you change here stay with this document.",
+};
+
+/** Saves to the document when it is marked, leaving the reader's own settings as they were. */
+function keepSettings() {
+  if (!profile) return saveSettings(settings);
+  keepProfile();
+  return saveSettings({ ...settings, ...own });
+}
+
+function keepProfile() {
+  void saveProfile(profile && { type: profile, ...checking(settings) }).then((ok) => ok || toast("Word couldn't save that in the document.", { icon: "warning" }));
+}
+
+function markDocument(name: PresetName | undefined) {
+  if (!profile) own = checking(settings);
+  profile = name;
+  Object.assign(settings, structuredClone(name ? PRESETS[name] : own));
+  keepProfile();
+  setUpSettings();
+  toast("Saved for this document", { icon: "checkmark", id: "saved" });
+}
+
+function openProfile() {
+  const saved = loadProfile();
+  if (!saved) return;
+  own = checking(settings);
+  profile = saved.type;
+  Object.assign(settings, checking(saved));
+}
+
 function setUpSettings() {
   $("checks").replaceChildren(
     ...CHECKS.flatMap((c) => {
@@ -551,10 +588,17 @@ function setUpSettings() {
   );
   showChanges();
   document.querySelectorAll<HTMLInputElement>('input[name="changes"]').forEach((radio) => {
-    radio.onchange = () => {
+    // A click, not a change: picking the option already shown is still an answer.
+    radio.onclick = () => {
       settings.changes = radio.value as "tracked" | "direct";
       save();
     };
+  });
+  bindSwitch($("figures"), () => settings.figures !== false, (on) => (settings.figures = on));
+  $("profile-about").textContent = ABOUT_PROFILE[profile ?? ""];
+  document.querySelectorAll<HTMLInputElement>('input[name="profile"]').forEach((radio) => {
+    radio.checked = radio.value === (profile ?? "");
+    radio.onchange = () => markDocument((radio.value || undefined) as PresetName | undefined);
   });
   bindSwitch($("stronger"), () => settings.stronger === true, (on) => (settings.stronger = on));
   bindSwitch($("keep-quotes"), () => settings.keepQuotes !== false, (on) => (settings.keepQuotes = on));
@@ -594,7 +638,7 @@ function setUpSettings() {
       const incoming = parseRules(await chosen.text());
       const names = new Set(incoming.map((r) => r.find.toLowerCase()));
       settings.rules = [...settings.rules.filter((r) => !names.has(r.find.toLowerCase())), ...incoming];
-      saveSettings(settings);
+      keepSettings();
       renderRules();
       toast(`Imported ${plural(incoming.length, "rule")}`, { icon: "checkmark" });
     } catch (error) {
@@ -670,6 +714,7 @@ function start(inWord: boolean) {
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", setTheme);
   docKey = inWord ? Office.context.document.url || "untitled" : "preview";
   ignored = loadIgnored();
+  openProfile();
   setUpTabs();
   setUpSettings();
   setUpLog();

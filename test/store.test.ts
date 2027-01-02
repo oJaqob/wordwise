@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULTS, loadIgnored, loadLog, loadSettings, saveIgnored, saveLog, saveSettings, type LogEntry } from "../src/store";
+import { DEFAULTS, PRESETS, loadIgnored, loadLog, loadProfile, loadSettings, saveProfile, saveIgnored, saveLog, saveSettings, type LogEntry } from "../src/store";
 
 function fakeStorage() {
   const items = new Map<string, string>();
@@ -36,6 +36,19 @@ describe("settings", () => {
   it("asks how to show changes when Track Changes was left off", () => {
     localStorage.setItem("wordwise.settings", JSON.stringify({ track: false }));
     expect(loadSettings().changes).toBeUndefined();
+  });
+
+  it("has a formal preset with every check on, and a fiction one that keeps the writer's voice", () => {
+    expect(Object.keys(PRESETS.formal.enabled).sort()).toEqual(Object.keys(DEFAULTS.enabled).sort());
+    expect(Object.values(PRESETS.formal.enabled).every(Boolean)).toBe(true);
+    expect(PRESETS.fiction.enabled).toMatchObject({ grammar: true, spelling: true, contractions: false, formal: false, wordy: false });
+  });
+
+  it("remembers what a document was marked as, and forgets when unmarked", async () => {
+    await saveProfile({ type: "fiction", ...PRESETS.fiction, enabled: { ...PRESETS.fiction.enabled, tables: true } });
+    expect(loadProfile()).toMatchObject({ type: "fiction", enabled: { tables: true, contractions: false } });
+    await saveProfile(undefined);
+    expect(loadProfile()).toBeUndefined();
   });
 
   it("falls back to the defaults when the saved settings are unreadable", () => {
