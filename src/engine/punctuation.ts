@@ -85,7 +85,7 @@ function brackets(paras: Para[]): Issue[] {
           note: "A ‘ at the end of a quotation, usually typed after a space, so Word curled it as an opening mark.",
           maybe: true,
           occurrences: backwards,
-          options: [{ label: "Use ’ and remove the space", count: 0, replacements: backwards.map((at) => ({ at, with: "’" })) }],
+          options: [{ label: "Use ’ and remove the space", action: true, count: 0, replacements: backwards.map((at) => ({ at, with: "’" })) }],
         },
       ]
     : [];
@@ -99,7 +99,7 @@ function brackets(paras: Para[]): Issue[] {
           maybe: true,
           occurrences: unclosed,
           options: [
-            { label: "Add ’ before it", count: 0, replacements: unclosed.map((at) => ({ at, with: `’${paras[at.para].text[at.start]}` })) },
+            { label: "Add ’ before it", action: true, count: 0, replacements: unclosed.map((at) => ({ at, with: `’${paras[at.para].text[at.start]}` })) },
           ],
         },
       ]

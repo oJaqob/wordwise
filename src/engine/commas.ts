@@ -44,7 +44,7 @@ export function checkCommas(paras: Para[]): Issue[] {
       note: "Words like “However” and phrases like “For example” are set off with a comma: “However, the panel met.”",
       maybe: true,
       occurrences: hits.map((h) => h.occ),
-      options: [{ label: "Add the commas", count: 0, replacements: hits.map((h) => ({ at: h.occ, with: `${h.occ.text},` })) }],
+      options: [{ label: "Add the commas", action: true, count: 0, replacements: hits.map((h) => ({ at: h.occ, with: `${h.occ.text},` })) }],
     },
   ];
 }

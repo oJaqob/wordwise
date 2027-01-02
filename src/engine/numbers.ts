@@ -38,12 +38,12 @@ function consistency(paras: Para[]): Issue[] {
   const digitRanges = find(paras, /(?<![\p{L}\p{N}.,/:%$£€#–-])(\d{1,2})(?:\s?[–-]\s?|\s+to\s+)(\d{1,2})(?![\p{L}\p{N}%/:–-]|[.,]\d)/gu).filter(
     (h) => !isReference(paras[h.occ.para].text, h.occ.start),
   );
-  const wordRanges = unquoted(paras, new RegExp(word(`(?:${alternatives(2, 10)})${WORD_RANGE_SEP}(?:${alternatives(3, 20)})`), "giu"));
+  const wordRanges = unquoted(paras, new RegExp(word(`(?:${alternatives(2, 10)})${WORD_RANGE_SEP}(?:${alternatives(3, 10)})`), "giu"));
   const asRange = (hits: typeof digitRanges, wordy: boolean) =>
     hits
       .filter((h) => {
         const [a, b] = wordy ? h.match[0].toLowerCase().split(new RegExp(WORD_RANGE_SEP)).map((w) => NAMED.get(w) ?? 0) : [Number(h.match[1]), Number(h.match[2])];
-        return a >= 2 && a <= 10 && b > a && b <= 20;
+        return a >= 2 && a <= 10 && b > a && b <= 10;
       })
       .map((h) => h.occ);
   const ranges = [...digitRanges, ...wordRanges].map((h) => h.occ);
@@ -74,7 +74,7 @@ function consistency(paras: Para[]): Issue[] {
       check: "spelling",
       title: "Numbers up to ten as words and as digits",
       maybe: true,
-      note: "Often words below 10 and figures from 10 up, but measurements and lists may differ.",
+      note: "Often words up to ten and figures above, but measurements and lists may differ.",
       occurrences: [...wordForms, ...digitForms],
       options: formOptions(
         [
@@ -87,7 +87,30 @@ function consistency(paras: Para[]): Issue[] {
   ];
 }
 
-/** A figure that opens a sentence: "12 officers attended" becomes "Twelve officers attended"; long ones need rewording. */
+/** Numbers above ten written as words, on their own or ending a range: "fifteen", "ten to twenty". */
+function overTen(paras: Para[]): Issue[] {
+  const pattern = new RegExp(word(`(?:(?:${alternatives(1, 10)})${WORD_RANGE_SEP})?(?:${alternatives(11, 99)})`), "giu");
+  const hits = unquoted(paras, pattern).filter((h) => {
+    const text = paras[h.occ.para].text;
+    // "One hundred and twenty" and "fifteen million" are larger numbers, and "fifteen 30-minute sessions" needs the word.
+    return !/(?:hundred|thousand|million|billion)(?:\s+and)?\s+$/i.test(text.slice(0, h.occ.start)) && !/^\s+(?:hundred|thousand|million|billion|\d)/i.test(text.slice(h.occ.end));
+  });
+  if (!hits.length) return [];
+  const replacements = hits.map((h) => ({ at: h.occ, with: h.occ.text.replace(/[\p{L}-]+/gu, (w) => String(NAMED.get(w.toLowerCase()) ?? w)) }));
+  return [
+    {
+      key: "numbers:over-ten",
+      check: "spelling",
+      title: "Numbers above ten written as words",
+      note: "Write numbers above ten as figures: “15 calls”.",
+      maybe: false,
+      occurrences: hits.map((h) => h.occ),
+      options: [{ label: "Write as figures", action: true, count: 0, replacements }],
+    },
+  ];
+}
+
+/** A number up to ten that opens a sentence: "3 officers attended" becomes "Three officers attended". */
 function sentenceStart(paras: Para[]): Issue[] {
   const hits = unquoted(
     paras,
@@ -95,21 +118,18 @@ function sentenceStart(paras: Para[]): Issue[] {
   ).filter((h) => {
     const p = paras[h.occ.para];
     const n = amount(h.match[1]);
-    return !p.cell && !p.caption && !(n >= 1000 && n <= 2100 && !h.match[1].includes(","));
+    return !p.cell && !p.caption && Number.isInteger(n) && n <= 10;
   });
   if (!hits.length) return [];
-  const fixable = hits.filter((h) => /^\d{1,2}$/.test(h.match[1]));
   return [
     {
       key: "numbers:start",
       check: "spelling",
       title: "Sentences that start with a figure",
-      note: "Write a short number as a word. Reword a long one: “In total, 145 calls were received.”",
+      note: "Write a number up to ten as a word when it starts a sentence.",
       maybe: false,
       occurrences: hits.map((h) => h.occ),
-      options: fixable.length
-        ? [{ label: "Write as words", count: 0, replacements: fixable.map((h) => ({ at: h.occ, with: capitalise(toWords(Number(h.match[1]))) })) }]
-        : [],
+      options: [{ label: "Write as words", action: true, count: 0, replacements: hits.map((h) => ({ at: h.occ, with: capitalise(toWords(Number(h.match[1]))) })) }],
     },
   ];
 }
@@ -129,6 +149,7 @@ function sideBySide(paras: Para[]): Issue[] {
       options: [
         {
           label: "Write the first as a word",
+          action: true,
           count: 0,
           replacements: hits
             .filter((h) => Number(h.match[1]) <= 99)
@@ -160,7 +181,7 @@ function rough(paras: Para[]): Issue[] {
       note: "Write them as words: “hundreds of calls”, “a thousand reasons”.",
       maybe: true,
       occurrences: hits.map((h) => h.occ),
-      options: [{ label: "Write as words", count: 0, replacements }],
+      options: [{ label: "Write as words", action: true, count: 0, replacements }],
     },
   ];
 }
@@ -225,5 +246,5 @@ function hyphenRange(paras: Para[]): Issue[] {
 }
 
 export function checkNumbers(paras: Para[]): Issue[] {
-  return [...consistency(paras), ...sentenceStart(paras), ...sideBySide(paras), ...rough(paras), ...largeRound(paras), ...hyphenRange(paras)];
+  return [...consistency(paras), ...overTen(paras), ...sentenceStart(paras), ...sideBySide(paras), ...rough(paras), ...largeRound(paras), ...hyphenRange(paras)];
 }

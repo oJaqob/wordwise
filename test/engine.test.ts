@@ -177,9 +177,6 @@ describe("spelling", () => {
     const t = ["Teh plan, and teh fix."];
     expect(await fixed(t, run("spelling", t)[0], "the")).toEqual(["The plan, and the fix."]);
   });
-  it("flags a phrase used both in full and contracted", () => {
-    expect(titles(run("spelling", ["We do not mind. We don’t care."]))).toEqual(["do not / don’t"]);
-  });
 });
 
 describe("style and spaces", () => {
@@ -378,7 +375,7 @@ describe("abbreviation table", () => {
 describe("quotations", () => {
   it("leaves contractions inside quotation marks as the speaker said them", () => {
     const t = ["She said, “I don’t know.” We do not agree, and we do not accept it."];
-    expect(run("spelling", t).filter((i) => i.key.includes("contraction"))).toEqual([]);
+    expect(run("contractions", t)).toEqual([]);
   });
   it("leaves quoted spellings alone and doesn't count them towards the document's form", () => {
     const t = ["He wrote: ‘We’ve organized everything.’ The council organised it.", "The authors’ view was that the e-mail was fine."];
@@ -450,10 +447,10 @@ describe("headers, footers, notes and comments", () => {
 describe("number style", () => {
   const spelt = (t: string[]) => run("spelling", t);
   it("turns a digit range into words with “to”, not a dash", async () => {
-    const t = ["It took 10–20 minutes, then two to three days, and five more."];
+    const t = ["It took 2–8 minutes, then two to three days, and five more."];
     const [issue] = spelt(t);
-    expect(await fixed(t, issue, "Words (three)")).toEqual(["It took ten to twenty minutes, then two to three days, and five more."]);
-    expect(await fixed(t, issue, "Digits (3)")).toEqual(["It took 10–20 minutes, then 2–3 days, and 5 more."]);
+    expect(await fixed(t, issue, "Words (three)")).toEqual(["It took two to eight minutes, then two to three days, and five more."]);
+    expect(await fixed(t, issue, "Digits (3)")).toEqual(["It took 2–8 minutes, then 2–3 days, and 5 more."]);
   });
   it("leaves footers and “Page 1 of 2” alone", () => {
     const t = [{ text: "We saw three birds and 5 cats." }, { text: "Confidential Page 1 of 2", part: { kind: "footer" as const, n: 1 } }, { text: "See page 1 of 2." }];
@@ -463,14 +460,16 @@ describe("number style", () => {
   it("leaves a range alone when it runs past twenty", () => {
     expect(spelt(["Allow 5–50 minutes, or three days."])).toEqual([]);
   });
-  it("writes a short number that starts a sentence as a word, and asks to reword a long one", async () => {
-    const t = ["12 officers attended. We logged calls. 145 calls were received."];
+  it("writes a number up to ten that starts a sentence as a word, and leaves larger ones as figures", async () => {
+    const t = ["3 officers attended. 15 more came later. 145 calls were received."];
     const issue = spelt(t).find((i) => i.key === "numbers:start")!;
-    expect(issue.occurrences).toHaveLength(2);
-    expect(await fixed(t, issue, "Write as words")).toEqual(["Twelve officers attended. We logged calls. 145 calls were received."]);
+    expect(issue.occurrences.map((o) => o.text)).toEqual(["3"]);
+    expect(await fixed(t, issue, "Write as words")).toEqual(["Three officers attended. 15 more came later. 145 calls were received."]);
   });
-  it("does not treat a year, a unit or a date at the start as a count", () => {
-    expect(spelt(["2024 was busy. 5 kg is heavy. 12 May is the date."])).toEqual([]);
+  it("writes numbers above ten as figures", async () => {
+    const t = ["Fifteen came, from ten to twenty were expected and twenty-one stayed. Nine left. One hundred and twenty watched fifteen 30-minute talks."];
+    const issue = spelt(t).find((i) => i.key === "numbers:over-ten")!;
+    expect(await fixed(t, issue, "Write as figures")).toEqual(["15 came, from 10 to 20 were expected and 21 stayed. Nine left. One hundred and twenty watched fifteen 30-minute talks."]);
   });
   it("writes the first of two adjacent numbers as a word", async () => {
     const t = ["We ran 12 30-minute sessions."];
@@ -568,26 +567,6 @@ describe("number ranges", () => {
   });
 });
 
-describe("contractions in a formal document", () => {
-  const formal = "We do not agree. They did not reply. It is not clear. You must not go. ";
-  it("flags contractions and writes out the unambiguous ones", async () => {
-    const t = [formal, "I can’t come and he’s late and they’re away."];
-    const issue = run("spelling", t).find((i) => i.key === "spelling:contraction-register")!;
-    expect(issue.occurrences.map((o) => o.text)).toEqual(["can’t", "he’s", "they’re"]);
-    expect(await fixed(t, issue, "Write them out (do not)")).toEqual([formal, "I cannot come and he is late and they are away."]);
-  });
-  it("reads ’s and ’d from the next word", async () => {
-    const t = [formal + formal, "He’s got a cat. She’s paying. We think he’d been there, and she’d cheated, but he’d leave."];
-    const issue = run("spelling", t).find((i) => i.key === "spelling:contraction-register")!;
-    expect(await fixed(t, issue, "Write them out (do not)")).toEqual([formal + formal, "He has got a cat. She is paying. We think he had been there, and she had cheated, but he would leave."]);
-  });
-  it("says nothing when contractions are the norm or the pair check already has them", () => {
-    expect(run("spelling", ["We don’t agree. They didn’t reply. It isn’t clear. You mustn’t go. I do not mind."]).filter((i) => i.key === "spelling:contraction-register")).toEqual([]);
-    const both = run("spelling", [formal + "We don’t care."]);
-    expect(both.filter((i) => i.key === "spelling:contraction-register")).toEqual([]);
-  });
-});
-
 describe("the contractions check", () => {
   it("flags every contraction, however the document is written", async () => {
     const t = ["It’s late and there's no bus. I’ll walk, but don’t wait for Sam’s lift."];
@@ -595,9 +574,13 @@ describe("the contractions check", () => {
     expect(issue.occurrences.map((o) => o.text)).toEqual(["It’s", "there's", "I’ll", "don’t"]);
     expect(await fixed(t, issue, "Write them out")).toEqual(["It is late and there is no bus. I will walk, but do not wait for Sam’s lift."]);
   });
-  it("replaces the spelling check’s contraction findings rather than repeating them", () => {
-    const issues = check([{ text: "We do not mind. We don’t care." }], { enabled: { spelling: true, contractions: true }, rules: [] });
-    expect(issues.map((i) => i.key)).toEqual(["contractions:all"]);
+  it("reads ’s and ’d from the next word", async () => {
+    const t = ["He’s got a cat. She’s paying. We think he’d been there, and she’d cheated, but he’d leave."];
+    const [issue] = run("contractions", t);
+    expect(await fixed(t, issue, "Write them out")).toEqual(["He has got a cat. She is paying. We think he had been there, and she had cheated, but he would leave."]);
+  });
+  it("is the only check that reports contractions", () => {
+    expect(run("spelling", ["We do not mind. We don’t care. They did not reply, did not call, cannot come and it’s late."])).toEqual([]);
   });
 });
 

@@ -73,6 +73,8 @@ export interface Replacement {
 /** One way of resolving an issue, such as "use 'email' everywhere". */
 export interface Option {
   label: string;
+  /** The label says what to do ("Write as words"), rather than naming the form to change to. */
+  action?: boolean;
   /** How many times this form already appears. */
   count: number;
   replacements: Replacement[];

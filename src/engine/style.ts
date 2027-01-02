@@ -94,7 +94,7 @@ export function checkStyle(paras: Para[]): Issue[] {
       note: "A non-breaking space keeps a number with its unit.",
       maybe: true,
       occurrences: split,
-      options: [{ label: "Use a non-breaking space", count: 0, replacements: split.map((at) => ({ at, with: at.text.replace(/\s/, NBSP) })) }],
+      options: [{ label: "Use a non-breaking space", action: true, count: 0, replacements: split.map((at) => ({ at, with: at.text.replace(/\s/, NBSP) })) }],
     });
   }
   if (joined.length && spaced.length) {

@@ -84,7 +84,7 @@ export async function checkGrammar(paras: Para[], linter: Pick<Linter, "lint">, 
     const fix = first.fixes[0];
     const options = first.fixes.map((f, i) => {
       const replacements: Replacement[] = found.flatMap((x) => (x.fixes[i] ? [{ at: x.at, with: x.fixes[i].with }] : []));
-      return { label: f.label, count: 0, replacements };
+      return { label: f.label, action: !f.with, count: 0, replacements };
     });
     return {
       key,

@@ -33,14 +33,6 @@ const TYPOS: Record<string, string> = {
   publically: "publicly", reccomend: "recommend", relevent: "relevant", succesful: "successful", threshhold: "threshold",
 };
 
-const CONTRACTIONS: [string, string][] = [
-  ["do not", "don’t"], ["does not", "doesn’t"], ["did not", "didn’t"], ["is not", "isn’t"], ["are not", "aren’t"],
-  ["was not", "wasn’t"], ["were not", "weren’t"], ["have not", "haven’t"], ["has not", "hasn’t"], ["will not", "won’t"],
-  ["would not", "wouldn’t"], ["could not", "couldn’t"], ["should not", "shouldn’t"], ["cannot", "can’t"],
-  ["it is", "it’s"], ["that is", "that’s"], ["we are", "we’re"], ["they are", "they’re"], ["you are", "you’re"],
-  ["we have", "we’ve"], ["they have", "they’ve"], ["I am", "I’m"], ["we will", "we’ll"], ["they will", "they’ll"],
-];
-
 /** Pairs that are a choice of word, not British against American: both are fine, so mixing them is only worth a look. */
 const WORD_CHOICE = new Set(["whilst", "towards", "amongst"]);
 
@@ -174,32 +166,7 @@ function expand(t: string, after = ""): string | null {
   return rest ? t.slice(0, rest[1].length) + { re: " are", ve: " have", ll: " will", m: " am" }[rest[2]] : null;
 }
 
-const SPELT_OUT = word(String.raw`(?:(?:do|does|did|is|are|was|were|have|has|had|would|could|should|must)\s+not|cannot)`);
 const CONTRACTED = word(String.raw`(?:\p{L}+n[’']t|\p{L}+[’'](?:re|ve|ll|m)|(?:i|you|he|she|it|we|they|who|that|there|here|what)[’'](?:d|s))`);
-
-/** Contractions in a document that otherwise spells them out. `taken` are ones another issue already lists. */
-function looseContractions(paras: Para[], taken: Set<string>): Issue[] {
-  const spelt = find(paras, new RegExp(SPELT_OUT, "giu")).length;
-  const loose = find(paras, new RegExp(CONTRACTED, "giu"))
-    .map((h) => h.occ)
-    .filter((o) => !taken.has(`${o.para}:${o.start}`));
-  if (spelt < 4 || !loose.length || loose.length > spelt) return [];
-  const replacements = loose.flatMap((at) => {
-    const full = expand(at.text, paras[at.para].text.slice(at.end));
-    return full ? [{ at, with: full }] : [];
-  });
-  return [
-    {
-      key: "spelling:contraction-register",
-      check: "spelling",
-      title: "Contractions in a document that spells them out",
-      note: "Most of the document writes “do not”, so “don’t” stands out. “he’s” and “I’d” are written out as “is”, “has”, “would” or “had” from the word after them, so check those.",
-      maybe: true,
-      occurrences: loose,
-      options: replacements.length ? [{ label: "Write them out (do not)", count: 0, replacements }] : [],
-    },
-  ];
-}
 
 /** Every contraction, for documents that should have none. Off unless chosen. */
 export function checkContractions(paras: Para[]): Issue[] {
@@ -217,7 +184,7 @@ export function checkContractions(paras: Para[]): Issue[] {
       note: "Formal writing spells these out. “he’s” and “I’d” are written out as “is”, “has”, “would” or “had” from the word after them, so check those.",
       maybe: true,
       occurrences: hits,
-      options: replacements.length ? [{ label: "Write them out", count: 0, replacements }] : [],
+      options: replacements.length ? [{ label: "Write them out", action: true, count: 0, replacements }] : [],
     },
   ];
 }
@@ -263,29 +230,5 @@ export function checkSpelling(paras: Para[]): Issue[] {
     });
   }
 
-  // Contractions used both ways for the same wording.
-  const taken = new Set<string>();
-  for (const [full, short] of CONTRACTIONS) {
-    const fulls = find(paras, new RegExp(word(full.replace(/ /g, "\\s+")), "gu")).map((h) => h.occ);
-    const shorts = find(paras, new RegExp(word(short.replace("’", "[’']")), "gu")).map((h) => h.occ);
-    if (!fulls.length || !shorts.length) continue;
-    for (const o of shorts) taken.add(`${o.para}:${o.start}`);
-    issues.push({
-      key: `spelling:contraction:${full}`,
-      check: "spelling",
-      title: `${full} / ${short}`,
-      note: "Used both in full and as a contraction.",
-      maybe: true,
-      occurrences: [...fulls, ...shorts],
-      options: formOptions(
-        [
-          { label: full, occs: fulls },
-          { label: short, occs: shorts },
-        ],
-        (at, label) => adaptCase(at.text, label),
-      ),
-    });
-  }
-  issues.push(...looseContractions(paras, taken));
   return issues;
 }

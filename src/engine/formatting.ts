@@ -63,7 +63,7 @@ export function checkFormatting(paras: Para[]): Issue[] {
       note: "For example CO2 and m2. The fix swaps in subscript and superscript characters, which keep the same look in any font.",
       maybe: false,
       occurrences: unsub.map((u) => u.occ),
-      options: [{ label: "Use subscript and superscript characters", count: 0, replacements: unsub.map((u) => ({ at: u.occ, with: u.fix })) }],
+      options: [{ label: "Use subscript and superscript characters", action: true, count: 0, replacements: unsub.map((u) => ({ at: u.occ, with: u.fix })) }],
     });
   }
   return issues;
