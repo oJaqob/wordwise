@@ -35,7 +35,29 @@ let hadIssues = false;
 let stats = "";
 let busy = false;
 
-/** Says something briefly, out of the way. An action, such as undo, makes the toast clickable. */
+let queued: string[] = [];
+
+/** Tells screen readers something. Messages made close together are read as one, so none overwrites another. */
+function announce(text: string) {
+  const region = $("announcer");
+  if (!queued.length) {
+    // Emptied first, so that saying the same thing twice is still a change.
+    region.textContent = "";
+    setTimeout(() => {
+      region.textContent = queued.join(" ");
+      queued = [];
+    }, 100);
+  }
+  queued.push(/[.!?…]$/.test(text) ? text : `${text}.`);
+}
+
+/** Puts focus back on the tab in view, for when the control that had it has gone. */
+const focusTab = () => document.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+
+/**
+ * Says something out of the way. A warning, or a message with an action such as undo, stays until it is closed.
+ * Others go after a few seconds, but not while the pointer or focus is on them.
+ */
 function toast(text: string, options: { icon?: IconName; id?: string; action?: { label: string; run: () => void } } = {}) {
   const shelf = $("toasts");
   if (options.id) shelf.querySelector(`[data-id="${options.id}"]`)?.remove();
@@ -46,21 +68,41 @@ function toast(text: string, options: { icon?: IconName; id?: string; action?: {
   const words = document.createElement("span");
   words.textContent = text;
   el.append(words);
-  if (options.action) {
-    const { label, run } = options.action;
+  const stays = !!options.action || options.icon === "warning";
+  const dismiss = () => {
+    const focused = el.contains(document.activeElement);
+    el.remove();
+    if (focused) focusTab();
+  };
+  const addButton = (label: string, className: string, run: () => void) => {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "pointer-events-auto ml-auto cursor-pointer rounded-control px-1.5 font-semibold underline-offset-2 hover:underline";
-    button.textContent = label;
+    button.className = `cursor-pointer rounded-control px-1.5 py-0.5 ${className}`;
+    button.innerHTML = label;
     button.onclick = () => {
-      el.remove();
+      dismiss();
       run();
     };
     el.append(button);
+    return button;
+  };
+  if (options.action) addButton("", "ml-auto font-semibold underline", options.action.run).textContent = options.action.label;
+  if (stays) addButton(icon("dismiss"), options.action ? "flex-none" : "ml-auto flex-none", () => {}).setAttribute("aria-label", "Close message");
+  else {
+    let timer: ReturnType<typeof setTimeout>;
+    const wait = () => (timer = setTimeout(() => (el.matches(":hover, :focus-within") ? wait() : el.remove()), 5000));
+    wait();
+    el.onpointerenter = () => clearTimeout(timer);
+    el.onpointerleave = () => {
+      clearTimeout(timer);
+      wait();
+    };
   }
   shelf.append(el);
-  while (shelf.children.length > 3) shelf.firstElementChild?.remove();
-  setTimeout(() => el.remove(), options.action ? 6000 : 3500);
+  // The oldest passing message makes way first, so one waiting on an answer isn't lost.
+  while (shelf.children.length > 3) (shelf.querySelector("[data-passing]") ?? shelf.firstElementChild)?.remove();
+  if (!stays) el.dataset.passing = "";
+  announce(options.action ? `${text}. ${options.action.label} is available in messages` : text);
 }
 
 function save() {
@@ -72,6 +114,9 @@ function save() {
 async function work(job: () => Promise<string | void>, { quiet = false } = {}) {
   if (busy) return;
   busy = true;
+  // Disabling a button, or rebuilding the list, drops focus; remember where it was.
+  const focused = document.activeElement as HTMLElement | null;
+  const at = cardIndex(focused);
   const actions = quiet ? [] : [...document.querySelectorAll<HTMLButtonElement>("main button, #run")].filter((b) => !b.disabled);
   actions.forEach((b) => (b.disabled = true));
   let result: string | void = undefined;
@@ -89,9 +134,23 @@ async function work(job: () => Promise<string | void>, { quiet = false } = {}) {
   busy = false;
   actions.forEach((b) => (b.disabled = false));
   if (result) toast(result, { id: "result" });
+  if (focused && focused !== document.body && (!document.activeElement || document.activeElement === document.body)) {
+    if (focused.isConnected && focused.offsetParent) focused.focus();
+    else if (at >= 0) focusCard(at);
+    else focusTab();
+  }
   // Our own changes are not edits to wait on.
   lastSignature = await host.signature().catch(() => lastSignature);
   edited = false;
+}
+
+const cards = () => [...document.querySelectorAll<HTMLElement>("#issues .issue")];
+const cardIndex = (el: Element | null) => cards().findIndex((c) => c.contains(el));
+
+/** Moves focus to the issue now at this place in the list, or to the all-clear when there are none. */
+function focusCard(index: number) {
+  const list = cards();
+  (list.length ? part(list[Math.min(index, list.length - 1)], "h3") : $("done-title")).focus();
 }
 
 let lastSignature: string | undefined;
@@ -117,7 +176,10 @@ async function watch() {
 /** Reads and checks the document. Skeletons stand in for the results only when there are none on screen yet. */
 async function scan({ loading = false } = {}) {
   const started = performance.now();
+  const before = issues.length;
   if (loading) {
+    announce("Checking the document");
+    $("run-label").textContent = "Checking…";
     $("intro").hidden = $("done").hidden = $("summary").hidden = true;
     $("issues").replaceChildren();
     $("loading").hidden = false;
@@ -133,11 +195,24 @@ async function scan({ loading = false } = {}) {
       }
     }
     issues = found.filter((i) => !ignored.includes(i.key)).sort((a, b) => Number(a.maybe) - Number(b.maybe));
+  } catch (error) {
+    if (loading) announce("The check didn't finish");
+    throw error;
   } finally {
     $("loading").hidden = true;
+    $("run-label").textContent = "Check document";
   }
   stats = describeScan(performance.now() - started);
   render();
+  // A check you asked for is always reported; one in the background only when the count moves.
+  if (loading || issues.length !== before) announce(outcome());
+}
+
+/** "12 issues, 2 worth a look", or the all-clear. */
+function outcome() {
+  const maybe = issues.filter((i) => i.maybe).length;
+  if (!issues.length) return `No issues. ${$("done-title").textContent}`;
+  return `${plural(issues.length, "issue")}${maybe ? `, ${number(maybe)} worth a look` : ""}`;
 }
 
 /** "2,431 words · 3 footnotes · 1 comment · 0.4 s" */
@@ -170,8 +245,7 @@ function render() {
     $("done-text").textContent = text;
     $("done-stats").textContent = `Checked ${stats}`;
   } else {
-    const maybe = issues.filter((i) => i.maybe).length;
-    $("summary").textContent = `${plural(issues.length, "issue")}${maybe ? `, ${number(maybe)} worth a look` : ""} · ${stats}`;
+    $("summary").textContent = `${outcome()} · ${stats}`;
   }
   const out = $("issues");
   out.replaceChildren();
@@ -271,16 +345,19 @@ function card(issue: Issue): HTMLElement {
   more.onclick = () => {
     all = true;
     update();
+    el.querySelectorAll<HTMLElement>(".places .go")[SHOWN]?.focus();
   };
   part(el, ".ignore").onclick = () => {
     const keep = (list: string[]) => {
       ignored = list;
       void saveIgnored(ignored).then((ok) => ok || toast("Word couldn't save that in the document.", { icon: "warning" }));
     };
+    const index = cardIndex(el);
     keep([...ignored, issue.key]);
     issues = issues.filter((i) => i !== issue);
     render();
     renderIgnored();
+    focusCard(index);
     toast("Ignored in this document", {
       icon: "eyeOff",
       action: {
@@ -322,7 +399,8 @@ function card(issue: Issue): HTMLElement {
       if (within.length) {
         const to = within.length === 1 && within[0].at === at ? within[0].with : chosen!.label;
         fix.title = to ? `Change to “${to}”` : "Remove";
-        fix.setAttribute("aria-label", `${fix.title}: ${at.text}`);
+        // Begins with the button's own word, so that saying "Fix" to voice control finds it.
+        fix.setAttribute("aria-label", `Fix ${at.text}: ${to ? `change to “${to}”` : "remove"}`);
         fix.onclick = () => apply(within, issue.title, 1);
       }
       list.append(row);
@@ -360,7 +438,7 @@ function openDialog(overlay: HTMLElement, first: HTMLElement) {
     overlay.hidden = true;
     document.removeEventListener("keydown", keys, true);
     overlay.onmousedown = null;
-    opener?.focus();
+    if (opener?.isConnected) opener.focus();
   };
   const keys = (event: KeyboardEvent) => {
     if (event.key === "Escape") {
@@ -425,6 +503,8 @@ function openRuleModal(rule: Rule | undefined) {
     else save();
     close();
     renderRules();
+    // The rule's own row has been rebuilt.
+    if (!document.activeElement || document.activeElement === document.body) $("add-rule").focus();
   };
 
   $<HTMLFormElement>("rule-form").onsubmit = (event) => {
@@ -521,6 +601,7 @@ function setUpLog() {
     confirmFirst("Clear the log?", "This removes the list of changes made to this document. The changes themselves stay.", "Clear log", () => {
       saveLog(loadLog().filter((e) => e.doc !== docKey));
       renderLog();
+      focusTab();
       toast("Log cleared", { icon: "checkmark" });
     });
 }
@@ -706,11 +787,18 @@ function setTheme() {
 function banner(text: string) {
   $("banner-text").textContent = text;
   $("banner").hidden = false;
+  announce(text);
 }
 
 function start(inWord: boolean) {
   hydrateIcons(document.body);
   setTheme();
+  // Messages sit over the foot of the panel; leave room to scroll anything under them into view.
+  new ResizeObserver(([shelf]) => {
+    const height = shelf.contentRect.height;
+    document.body.style.paddingBottom = height ? `${height + 24}px` : "";
+    document.documentElement.style.scrollPaddingBottom = document.body.style.paddingBottom;
+  }).observe($("toasts"));
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", setTheme);
   docKey = inWord ? Office.context.document.url || "untitled" : "preview";
   ignored = loadIgnored();
