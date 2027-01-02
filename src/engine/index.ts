@@ -12,7 +12,7 @@ import { checkLists } from "./lists";
 import { checkBrackets, checkQuoteMarks, checkQuotePlacement, checkSerialComma } from "./punctuation";
 import { checkRules } from "./rules";
 import { checkNumbers } from "./numbers";
-import { checkSpelling } from "./spelling";
+import { checkContractions, checkSpelling } from "./spelling";
 import { checkSpaces, checkStyle } from "./style";
 import { checkTables } from "./tables";
 import { checkTense } from "./tense";
@@ -43,7 +43,9 @@ export function check(paras: Para[], config: CheckConfig): Issue[] {
     ...(on.tense ? checkTense(sentences) : []),
     ...(on.abbreviations ? [...checkAbbreviations(prose), ...checkAbbreviationForms(prose)] : []),
     ...(on.dashes ? checkDashes(sentences) : []),
-    ...(on.spelling ? [...checkSpelling(prose), ...checkNumbers(sentences)] : []),
+    // With every contraction flagged, the spelling check's own findings about them would only repeat it.
+    ...(on.spelling ? [...checkSpelling(prose).filter((i) => !(on.contractions && i.key.startsWith("spelling:contraction"))), ...checkNumbers(sentences)] : []),
+    ...(on.contractions ? checkContractions(prose) : []),
     ...(on.commas ? checkCommas(sentences) : []),
     ...(on.dates ? checkDates(sentences) : []),
     ...(on.style ? checkStyle(prose) : []),

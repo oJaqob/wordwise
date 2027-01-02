@@ -201,6 +201,27 @@ function looseContractions(paras: Para[], taken: Set<string>): Issue[] {
   ];
 }
 
+/** Every contraction, for documents that should have none. Off unless chosen. */
+export function checkContractions(paras: Para[]): Issue[] {
+  const hits = find(paras, new RegExp(CONTRACTED, "giu")).map((h) => h.occ);
+  if (!hits.length) return [];
+  const replacements = hits.flatMap((at) => {
+    const full = expand(at.text, paras[at.para].text.slice(at.end));
+    return full ? [{ at, with: full }] : [];
+  });
+  return [
+    {
+      key: "contractions:all",
+      check: "contractions",
+      title: "Contractions",
+      note: "Formal writing spells these out. “he’s” and “I’d” are written out as “is”, “has”, “would” or “had” from the word after them, so check those.",
+      maybe: true,
+      occurrences: hits,
+      options: replacements.length ? [{ label: "Write them out", count: 0, replacements }] : [],
+    },
+  ];
+}
+
 export function checkSpelling(paras: Para[]): Issue[] {
   const issues = [
     ...pairIssues(paras, UK_US, "variant", "spelling", ["British", "American"]),

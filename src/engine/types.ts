@@ -4,6 +4,7 @@ export type CheckId =
   | "dashes"
   | "dates"
   | "commas"
+  | "contractions"
   | "spelling"
   | "abbreviations"
   | "style"

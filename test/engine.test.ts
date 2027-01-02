@@ -588,6 +588,19 @@ describe("contractions in a formal document", () => {
   });
 });
 
+describe("the contractions check", () => {
+  it("flags every contraction, however the document is written", async () => {
+    const t = ["It’s late and there's no bus. I’ll walk, but don’t wait for Sam’s lift."];
+    const [issue] = run("contractions", t);
+    expect(issue.occurrences.map((o) => o.text)).toEqual(["It’s", "there's", "I’ll", "don’t"]);
+    expect(await fixed(t, issue, "Write them out")).toEqual(["It is late and there is no bus. I will walk, but do not wait for Sam’s lift."]);
+  });
+  it("replaces the spelling check’s contraction findings rather than repeating them", () => {
+    const issues = check([{ text: "We do not mind. We don’t care." }], { enabled: { spelling: true, contractions: true }, rules: [] });
+    expect(issues.map((i) => i.key)).toEqual(["contractions:all"]);
+  });
+});
+
 describe("space before a closing quotation mark", () => {
   it("removes the space, and leaves an apostrophe alone", async () => {
     const t = ["He said ‘let go’, ‘I really cannot calm down, ’ and “wait ” then left. They’re done ’til noon ’."];
