@@ -11,15 +11,56 @@ A free, open-source alternative to PerfectIt for Word. Wordwise finds inconsiste
 
 Open `http://<your server>:3000/taskpane.html`. Outside Word it uses sample text.
 
-## Host it
+## Why it isn’t in Microsoft’s marketplace
 
-Word only loads add-ins over HTTPS. Deploy the `Dockerfile` (it serves on port 80 behind your proxy) with this build argument:
+Sorry: you can’t install Wordwise from the add-in store in Word. I haven’t published it there because Microsoft needs me to be a business, among other things, and I’m not one. Until that changes, you host your own copy and add it to Word yourself. It takes a few steps, set out below.
 
-    BASE_URL=https://wordwise.yourdomain.com
+## Host it yourself
 
-The build puts that address in the manifest, at `https://wordwise.yourdomain.com/manifest.xml`. Without Docker, run `BASE_URL=https://... pnpm build` and serve `dist/`.
+### What you need
 
-Check the manifest with `pnpm validate` after building. This uses Microsoft's online service.
+- A server that stays on.
+- A domain or subdomain pointing at it, such as `wordwise.yourdomain.com`.
+- HTTPS on that address. Word won’t load an add-in over plain HTTP. A reverse proxy such as Caddy, Traefik or nginx with a certificate will do this.
+- Docker, or Node 22 if you would rather not use Docker.
+
+### 1. Get the code
+
+    git clone https://github.com/oJaqob/wordwise.git
+    cd wordwise
+
+### 2. Build and run it
+
+`BASE_URL` is the address people will reach your copy at. It is written into the file Word installs, so it must be exact.
+
+With Docker:
+
+    docker build --build-arg BASE_URL=https://wordwise.yourdomain.com -t wordwise .
+    docker run -d --name wordwise --restart unless-stopped -p 127.0.0.1:8080:80 wordwise
+
+Then point your reverse proxy at port 8080. With Caddy, for example, this is the whole configuration, certificate included:
+
+    wordwise.yourdomain.com {
+        reverse_proxy 127.0.0.1:8080
+    }
+
+If your host builds from a Dockerfile (a deployment platform), give it this repository, set `BASE_URL` as a **build** argument (a runtime environment variable is not enough) and send traffic to port 80.
+
+Without Docker:
+
+    corepack enable
+    pnpm install
+    BASE_URL=https://wordwise.yourdomain.com pnpm build
+
+Then serve the `dist/` folder with any web server. Use `nginx.conf` as a guide: the files under `assets/` need `Access-Control-Allow-Origin: *`, or grammar checking won’t load.
+
+**For Word on the web,** your server or proxy must not send an `X-Frame-Options` header, or a `frame-ancestors` rule that blocks Office. Word shows the panel in a frame.
+
+### 3. Check it works
+
+Open `https://wordwise.yourdomain.com/taskpane.html`. You should see the panel with sample text. `https://wordwise.yourdomain.com/manifest.xml` should show a file mentioning your address.
+
+You can also check the manifest with `pnpm validate` after a build. This uses Microsoft’s online service.
 
 ## Add it to Word
 
@@ -29,7 +70,16 @@ Download `manifest.xml` from your server, then:
 - **Mac:** copy it to `~/Library/Containers/com.microsoft.Word/Data/Documents/wef/` (create `wef` if needed) and restart Word.
 - **Windows:** put it in a shared network folder, add that folder under File > Options > Trust Center > Trust Center Settings > Trusted Add-in Catalogs, tick "Show in Menu", and restart Word. It appears in the add-ins window under Shared Folder.
 
-The button is on the Review tab. Changes you deploy later appear when the panel reopens; only manifest changes need adding again.
+The button is on the Review tab.
+
+## Update your copy
+
+    git pull
+    docker build --build-arg BASE_URL=https://wordwise.yourdomain.com -t wordwise .
+    docker rm -f wordwise
+    docker run -d --name wordwise --restart unless-stopped -p 127.0.0.1:8080:80 wordwise
+
+Reopen the panel to see the changes. You only need to add the add-in to Word again if the manifest changes.
 
 ## Code
 
