@@ -1,4 +1,4 @@
-# <img src="public/assets/logo.svg" alt="" width="32" height="32"> Wordwise
+# <img src="docs/readme-logo.svg" alt="" width="32" height="37" align="absmiddle"> Wordwise
 
 A free, open-source alternative to PerfectIt for Word. Wordwise finds inconsistent hyphenation, capitalisation, abbreviations, numbers and punctuation across a whole document, checks grammar, and applies your own wording rules. Checking happens inside the panel; document text is not sent anywhere. Grammar uses [Harper](https://github.com/Automattic/harper), which runs on the device and downloads about 8 MB the first time it is used. The panel does load Microsoft's Office.js from Microsoft's servers, as every Office add-in must.
 
