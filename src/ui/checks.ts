@@ -12,6 +12,8 @@ export const CHECKS: { id: CheckId; label: string; about: string; icon: IconName
   { id: "dashes", label: "Dashes and compounds", about: "Prefixes and compound numbers joined in different ways.", icon: "dash" },
   { id: "commas", label: "Commas", about: "Opening words with no comma after them (However, For example).", icon: "comma" },
   { id: "contractions", label: "Contractions", about: "Every contraction (it’s, there’s, don’t), for formal writing.", icon: "grammar" },
+  { id: "formal", label: "Formal words", about: "Changes informal words (mum, dad, kids) to formal ones when you press Check document.", icon: "bookLetter" },
+  { id: "wordy", label: "Wordy phrases", about: "Shortens long phrases (light at the end of the tunnel → hope) when you press Check document.", icon: "editStyle" },
   { id: "dates", label: "Dates and times", about: "Dates and times joined in different ways (27/07/2025, 08:59 and 27/07/2025 @ 08:59).", icon: "calendar" },
   { id: "spelling", label: "Spelling", about: "British and American spellings, -ise and -ize, numbers as words or digits.", icon: "proofing" },
   { id: "style", label: "Style", about: "Decades, thousands, units and spacing written different ways.", icon: "editStyle" },

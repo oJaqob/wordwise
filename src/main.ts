@@ -97,7 +97,7 @@ let edited = false;
 
 /** Re-checks once the document has been left alone for the chosen time after an edit. */
 async function watch() {
-  if (!settings.auto || busy || !$("modal").hidden) return;
+  if (!settings.auto || busy || !$("modal").hidden || !$("how").hidden) return;
   const now = await host.signature().catch(() => lastSignature);
   if (now === undefined) return;
   if (lastSignature !== undefined && now !== lastSignature) {
@@ -198,8 +198,9 @@ function record(changes: Replacement[], issue: string) {
 
 /** `places` is how many flagged places the changes cover, which can be fewer than the words changed. */
 function apply(changes: Replacement[], issue: string, places: number) {
+  if (!settings.changes) return askHowToShow(() => void apply(changes, issue, places));
   return work(async () => {
-    await host.replace(changes, settings.track);
+    await host.replace(changes, settings.changes === "tracked");
     record(changes, issue);
     // A contents table copies headings and captions, and only Word can refresh it.
     const contents = paras.some((p) => p.contents) && changes.some((c) => paras[c.at.para]?.heading || paras[c.at.para]?.caption);
@@ -207,6 +208,32 @@ function apply(changes: Replacement[], issue: string, places: number) {
     if (contents) toast("Update the table of contents in Word to show the new wording.", { icon: "info" });
     return `Fixed ${plural(places, "place")}`;
   });
+}
+
+/** Formal words and wordy phrases are changed without a click when checking by hand; the log lists each one. */
+function changeWording() {
+  const found = issues.filter((i) => i.check === "formal" || i.check === "wordy");
+  const changes = found.flatMap((i) => i.options[0].replacements);
+  if (changes.length) void apply(changes, "Formal words and wordy phrases", changes.length);
+}
+
+/** Asked once, before the first fix; the answer can be changed in Settings. */
+function askHowToShow(then: () => void) {
+  const close = openDialog($("how"), $("how-tracked"));
+  const choose = (changes: "tracked" | "direct") => () => {
+    settings.changes = changes;
+    save();
+    showChanges();
+    close();
+    then();
+  };
+  $("how-tracked").onclick = choose("tracked");
+  $("how-direct").onclick = choose("direct");
+  $("how-cancel").onclick = close;
+}
+
+function showChanges() {
+  document.querySelectorAll<HTMLInputElement>('input[name="changes"]').forEach((radio) => (radio.checked = radio.value === settings.changes));
 }
 
 let cardCount = 0;
@@ -512,16 +539,23 @@ function bindSwitch(box: HTMLInputElement, get: () => boolean, set: (on: boolean
 
 function setUpSettings() {
   $("checks").replaceChildren(
-    ...CHECKS.map((c) => {
+    ...CHECKS.flatMap((c) => {
       const row = clone("check-template");
       part(row, ".check-icon").innerHTML = icon(c.icon);
       part(row, ".check-label").textContent = c.label;
       part(row, ".check-about").textContent = c.about;
       bindSwitch(part<HTMLInputElement>(row, "input"), () => !!settings.enabled[c.id], (on) => (settings.enabled[c.id as CheckId] = on));
-      return row;
+      // The serial comma is part of the punctuation check, so its choice sits under that switch.
+      return c.id === "punctuation" ? [row, clone("serial-comma-template")] : [row];
     }),
   );
-  bindSwitch($("track"), () => settings.track, (on) => (settings.track = on));
+  showChanges();
+  document.querySelectorAll<HTMLInputElement>('input[name="changes"]').forEach((radio) => {
+    radio.onchange = () => {
+      settings.changes = radio.value as "tracked" | "direct";
+      save();
+    };
+  });
   bindSwitch($("stronger"), () => settings.stronger === true, (on) => (settings.stronger = on));
   bindSwitch($("keep-quotes"), () => settings.keepQuotes !== false, (on) => (settings.keepQuotes = on));
   const seconds = $<HTMLInputElement>("auto-seconds");
@@ -650,7 +684,7 @@ function start(inWord: boolean) {
   setInterval(() => void watch(), 2000);
   $("run").onclick = () => {
     show("issues");
-    void work(() => scan({ loading: true }));
+    void work(() => scan({ loading: true })).then(changeWording);
   };
 }
 

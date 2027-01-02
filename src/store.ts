@@ -2,7 +2,8 @@ import type { CheckConfig, Rule } from "./engine";
 
 /** Settings stay in this browser (or Word's own web view). Storage can be blocked, so every call is guarded. */
 export interface Settings extends CheckConfig {
-  track: boolean;
+  /** How fixes appear in Word. Unset until the user is asked, at the first fix. */
+  changes?: "tracked" | "direct";
   auto: boolean;
   autoSeconds: number;
 }
@@ -12,12 +13,11 @@ const KEY = "wordwise.settings";
 const legacy = (key: string) => key.replace(/^wordwise\./, "samewise.");
 
 export const DEFAULTS: Settings = {
-  enabled: { grammar: true, hyphenation: true, capitalisation: true, abbreviations: true, tense: true, rules: true, dashes: true, dates: true, commas: true, contractions: false, spelling: true, style: true, punctuation: true, headings: true, lists: true, tables: true, captions: true, formatting: true, draft: true, spaces: true },
+  enabled: { grammar: true, hyphenation: true, capitalisation: true, abbreviations: true, tense: true, rules: true, dashes: true, dates: true, commas: true, contractions: false, formal: false, wordy: false, spelling: true, style: true, punctuation: true, headings: true, lists: true, tables: true, captions: true, formatting: true, draft: true, spaces: true },
   rules: [
     { find: "in order to", replace: "to" },
     { find: "utilise", replace: "use" },
   ],
-  track: false,
   auto: false,
   autoSeconds: 5,
   keepQuotes: true,
@@ -43,7 +43,9 @@ const write = (key: string, value: unknown) => {
 
 export function loadSettings(): Settings {
   // Ignored issues used to be kept here for every document; they now live in each document.
-  const { ignored: _old, ...saved } = read<Partial<Settings> & { ignored?: unknown }>(KEY, {});
+  const { ignored: _old, track, ...saved } = read<Partial<Settings> & { ignored?: unknown; track?: boolean }>(KEY, {});
+  // Track Changes used to be a switch. On was a choice; off was only the default, so those users are still asked.
+  if (track) saved.changes ??= "tracked";
   return { ...structuredClone(DEFAULTS), ...saved, enabled: { ...DEFAULTS.enabled, ...saved.enabled } };
 }
 

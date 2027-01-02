@@ -584,6 +584,24 @@ describe("the contractions check", () => {
   });
 });
 
+describe("formal words and wordy phrases", () => {
+  it("writes informal words formally, keeping capitals and possessives", async () => {
+    const t = ["Mum and dad took the kids. My mum’s car and the kids’ bags."];
+    const host = new DemoHost(t.map((text) => ({ text })));
+    await host.replace(run("formal", t).flatMap((i) => i.options[0].replacements));
+    expect((await host.read())[0].text).toBe("Mother and father took the children. My mother’s car and the children’s bags.");
+  });
+  it("shortens wordy phrases, but not a literal look back", async () => {
+    const t = ["Looking back, I saw a light at the end of the tunnel. She was looking back at the house."];
+    const host = new DemoHost(t.map((text) => ({ text })));
+    await host.replace(run("wordy", t).flatMap((i) => i.options[0].replacements));
+    expect((await host.read())[0].text).toBe("In hindsight, I saw hope. She was looking back at the house.");
+  });
+  it("leaves quoted words as they were said", () => {
+    expect(run("formal", ["He said, “Ask your mum.”"])).toEqual([]);
+  });
+});
+
 describe("space before a closing quotation mark", () => {
   it("removes the space, and leaves an apostrophe alone", async () => {
     const t = ["He said ‘let go’, ‘I really cannot calm down, ’ and “wait ” then left. They’re done ’til noon ’."];

@@ -20,17 +20,22 @@ describe("settings", () => {
     localStorage.setItem("wordwise.settings", JSON.stringify({ ignored: ["a"], track: true }));
     const settings = loadSettings();
     expect(settings).not.toHaveProperty("ignored");
-    expect(settings.track).toBe(true);
+    expect(settings.changes).toBe("tracked");
     expect(settings.keepQuotes).toBe(DEFAULTS.keepQuotes);
     expect(settings.stronger).toBe(false);
   });
 
   it("keeps settings saved under the old name, and moves them on the next save", () => {
     localStorage.setItem("samewise.settings", JSON.stringify({ track: true }));
-    expect(loadSettings().track).toBe(true);
+    expect(loadSettings().changes).toBe("tracked");
     saveSettings({ ...loadSettings(), auto: true });
     expect(localStorage.getItem("samewise.settings")).toBeNull();
-    expect(loadSettings()).toMatchObject({ track: true, auto: true });
+    expect(loadSettings()).toMatchObject({ changes: "tracked", auto: true });
+  });
+
+  it("asks how to show changes when Track Changes was left off", () => {
+    localStorage.setItem("wordwise.settings", JSON.stringify({ track: false }));
+    expect(loadSettings().changes).toBeUndefined();
   });
 
   it("falls back to the defaults when the saved settings are unreadable", () => {

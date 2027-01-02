@@ -94,10 +94,14 @@
       <section>
         <h2 class="mb-2 font-semibold">Behaviour</h2>
         <div class="panel">
-          <label class="row cursor-pointer">
-            <span class="min-w-0 flex-1"><span class="block">Use Word’s Track Changes</span><span class="block text-xs text-soft">Fixes appear as revisions you can accept or reject in Word.</span></span>
-            <input type="checkbox" role="switch" class="switch" id="track" />
-          </label>
+          <div class="row flex-col gap-1.5">
+            <span class="block">How changes are shown</span>
+            <div class="segmented w-full" role="radiogroup" aria-label="How changes are shown">
+              <label><input type="radio" name="changes" value="tracked" />Tracked changes</label>
+              <label><input type="radio" name="changes" value="direct" />Change directly</label>
+            </div>
+            <p class="text-xs text-soft">Tracked changes are revisions you can accept or reject in Word.</p>
+          </div>
           <label class="row cursor-pointer">
             <span class="min-w-0 flex-1"><span class="block">Leave quotations as written</span><span class="block text-xs text-soft">Words inside quotation marks and Quote styles keep the original spelling and contractions.</span></span>
             <input type="checkbox" role="switch" class="switch" id="keep-quotes" />
@@ -115,16 +119,6 @@
             <input type="checkbox" role="switch" class="switch" id="auto" />
           </div>
         </div>
-      </section>
-
-      <section>
-        <h2 class="mb-2 font-semibold">Serial comma</h2>
-        <div class="segmented" role="radiogroup" aria-label="Serial comma">
-          <label><input type="radio" name="oxford" value="" />Match</label>
-          <label><input type="radio" name="oxford" value="always" />Always</label>
-          <label><input type="radio" name="oxford" value="never" />Never</label>
-        </div>
-        <p class="mt-1.5 text-xs text-soft" id="oxford-example"></p>
       </section>
 
       <section>
@@ -212,6 +206,18 @@
       </label>
     </template>
 
+    <template id="serial-comma-template">
+      <div class="row flex-col gap-1.5 pl-11">
+        <span class="block">Serial comma</span>
+        <div class="segmented w-full" role="radiogroup" aria-label="Serial comma">
+          <label><input type="radio" name="oxford" value="" />Match</label>
+          <label><input type="radio" name="oxford" value="always" />Always</label>
+          <label><input type="radio" name="oxford" value="never" />Never</label>
+        </div>
+        <p class="text-xs text-soft" id="oxford-example"></p>
+      </div>
+    </template>
+
     <template id="log-day-template">
       <section>
         <h2 class="mb-2 text-xs font-semibold text-soft"></h2>
@@ -261,6 +267,18 @@
         <div class="mt-4 flex justify-end gap-2">
           <button type="button" id="confirm-no" class="btn">Cancel</button>
           <button type="button" id="confirm-yes" class="btn btn-primary"></button>
+        </div>
+      </div>
+    </div>
+
+    <div id="how" class="fixed inset-0 z-20 flex items-center justify-center bg-black/40 p-3" hidden>
+      <div class="dialog w-full max-w-sm rounded-panel border border-line bg-bg p-4 shadow-float" role="dialog" aria-modal="true" aria-labelledby="how-title" aria-describedby="how-text">
+        <h2 id="how-title" class="text-base font-semibold">How should changes be shown?</h2>
+        <p id="how-text" class="mt-1 text-soft">Tracked changes are revisions you can accept or reject in Word. You can change this later in Settings.</p>
+        <div class="mt-4 flex flex-col gap-2">
+          <button type="button" id="how-tracked" class="btn btn-primary">Use Word’s Track Changes</button>
+          <button type="button" id="how-direct" class="btn">Change the text directly</button>
+          <button type="button" id="how-cancel" class="btn btn-quiet">Cancel</button>
         </div>
       </div>
     </div>

@@ -17,6 +17,7 @@ import { checkSpaces, checkStyle } from "./style";
 import { checkTables } from "./tables";
 import { checkTense } from "./tense";
 import { withoutQuotes } from "./quotes";
+import { checkFormalWords, checkWordyPhrases } from "./wording";
 import { occurrence } from "./text";
 import type { CheckConfig, Issue, Occurrence, Para } from "./types";
 
@@ -45,6 +46,8 @@ export function check(paras: Para[], config: CheckConfig): Issue[] {
     ...(on.dashes ? checkDashes(sentences) : []),
     ...(on.spelling ? [...checkSpelling(prose), ...checkNumbers(sentences)] : []),
     ...(on.contractions ? checkContractions(prose) : []),
+    ...(on.formal ? checkFormalWords(prose) : []),
+    ...(on.wordy ? checkWordyPhrases(prose) : []),
     ...(on.commas ? checkCommas(sentences) : []),
     ...(on.dates ? checkDates(sentences) : []),
     ...(on.style ? checkStyle(prose) : []),
