@@ -13,7 +13,29 @@ Open `http://<your server>:3000/taskpane.html`. Outside Word it uses sample text
 
 ## Why it isn’t in Microsoft’s marketplace
 
-Sorry: you can’t install Wordwise from the add-in store in Word. I haven’t published it there because Microsoft needs me to be a business, among other things, and I’m not one. Until that changes, you host your own copy and add it to Word yourself. It takes a few steps, set out below.
+Sorry: you can’t install Wordwise from the add-in store in Word. I haven’t published it there because Microsoft needs me to be a business, among other things, and I’m not one. Until that changes, you add it to Word yourself, using either my hosted copy or your own.
+
+## Use my hosted copy
+
+You don’t need a server. Download [the manifest](https://wordwise.jacoboakley.uk/manifest.xml) and follow [Add it to Word](#add-it-to-word), using that file.
+
+It’s free, and comes with no promise that it will always be up. You get changes as soon as I release them. If you would rather control when it changes, or not depend on my server, host your own.
+
+## Privacy
+
+**Your document’s text is not sent to me or anyone else by Wordwise.** All checking, including grammar, happens inside the panel on your device. There are no accounts, adverts or analytics.
+
+What goes over the network:
+
+- The panel loads Office.js from Microsoft’s servers, as every Office add-in must.
+- The panel’s own files, including the grammar engine, come from wherever it is hosted. Like any web server, that records ordinary request details such as your IP address, the time and the file asked for. My hosted copy also sits behind Cloudflare, which processes those requests and may ask your browser to report connection errors to it.
+
+What is kept, and where:
+
+- **On your device:** your settings, your wording rules and a log of the changes made. The log includes the words that were changed, and you can clear it from the panel.
+- **Inside the Word file:** the issues you ignored, and whether you marked the document as Formal or Fiction. Ignored issues can include short fragments of the text, and they travel with the file if you share it.
+
+If you host your own copy, its server logs are yours and I see nothing. See also the [privacy policy](https://wordwise.jacoboakley.uk/privacy.html) for my hosted copy.
 
 ## Host it yourself
 
@@ -64,7 +86,7 @@ You can also check the manifest with `pnpm validate` after a build. This uses Mi
 
 ## Add it to Word
 
-Download `manifest.xml` from your server, then:
+Download `manifest.xml` (from [my hosted copy](https://wordwise.jacoboakley.uk/manifest.xml) or your own server), then:
 
 - **Word on the web:** Add-ins > More Add-ins > My Add-ins > Upload My Add-in. The quickest way to test.
 - **Mac:** copy it to `~/Library/Containers/com.microsoft.Word/Data/Documents/wef/` (create `wef` if needed) and restart Word.
@@ -72,7 +94,7 @@ Download `manifest.xml` from your server, then:
 
 The button is on the Review tab.
 
-## Update your copy
+## Update your own copy
 
     git pull
     docker build --build-arg BASE_URL=https://wordwise.yourdomain.com -t wordwise .
