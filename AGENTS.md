@@ -29,6 +29,7 @@ To add a check: write a function returning `Issue[]`, call it in `src/engine/ind
 - The "abbreviation never defined" check was removed on purpose. Don't re-add it without asking.
 - Vanilla TypeScript, Tailwind v4. No framework.
 - Flat UI: hairline borders, no decorative gradients, shadows only on things that float. Inputs are 16px on mobile. Numbers use tabular figures. Custom controls only, never native dialogs.
+- The Features list in `README.md` must match the app. Update it in the same change that adds, removes or alters something a user can do.
 - Use Conventional Commits.
 - Release when a `feat` or `fix` is ready for users, batching small ones made on the same day. `docs`, `test`, `refactor` and `chore` changes wait for the next release.
 - To release, bump the version by hand in `package.json` (while on 0.x: middle number for a `feat`, last number for fixes only) in a `chore(release): vX.Y.Z` commit, then tag it and push the tag. The release workflow creates the GitHub release.

@@ -4,6 +4,67 @@ A free, open-source alternative to PerfectIt for Word. Wordwise finds inconsiste
 
 ![Wordwise beside a Word document, fixing inconsistent wording in a click](docs/demo.gif)
 
+## Features
+
+### Checking
+
+- Checks the whole document: main text, tables, headers, footers, footnotes, endnotes, comments and text boxes (see [Limits](#limits)).
+- Groups what it finds by check, with possibly deliberate differences under **Worth a look**.
+- Shows each place in context, and selects it in your document when you click it.
+- Offers a choice of forms where there is more than one, with the most common first.
+- Leaves quotations and Quote styles as written.
+- Can check again by itself once you stop typing, after a delay you choose.
+
+### What it checks
+
+Each check has its own switch.
+
+| Check | What it finds or does |
+| --- | --- |
+| Your rules | Your preferred wording in place of words you choose |
+| Grammar | Agreement, its and it’s, a and an, “could of” and other slips, with optional stronger-word suggestions |
+| Hyphenation | One word hyphenated, spaced or joined (e-mail, email) |
+| Capitalisation | One word with and without a capital (Board, board) |
+| Abbreviations | Abbreviations written more than one way (U.K., UK) |
+| Tense | Sentences that slip between past and present |
+| Dashes and compounds | Prefixes and compound numbers joined in different ways |
+| Commas | Opening words with no comma after them |
+| Contractions | Every contraction, with the full form (off by default) |
+| Formal words | Changes informal words such as “mum” and “kids” to “mother” and “children” (off by default) |
+| Wordy phrases | Shortens phrases such as “due to the fact that” to “because” (off by default) |
+| Dates and times | Dates and times joined in different ways |
+| Spelling | British and American spellings, -ise and -ize, common typos, repeated words and how numbers are written |
+| Style | Months, decades, thousands separators and units written in different ways |
+| Punctuation | Serial commas, unclosed brackets and quotation marks, straight and curly quotes, and punctuation around quotes |
+| Headings | Title Case mixed with Sentence case |
+| Lists | Mixed capitals and full stops in list items |
+| Tables | Table cells that end in different ways |
+| Table and figure titles | Missing, misnumbered or mismatched captions, and pictures with no alt text |
+| Formatting | Inconsistent italics, highlighting and missing subscripts or superscripts |
+| Left in the text | Placeholders and notes such as TODO, TBC and [insert] |
+| Spaces | Double spaces and spaces before punctuation |
+
+Formal words and Wordy phrases are applied as soon as you press **Check document**. Other changes wait until you choose them.
+
+### Fixing
+
+- Fix one place, or every place in an issue at once.
+- Use Word’s Track Changes or change the text directly. Wordwise asks before your first fix.
+- Ignore an issue for that document, and bring ignored issues back later.
+- See a log of the changes made in each document, with the time, and clear it.
+
+### Settings
+
+- **Presets for each document:** mark a document as **Formal** or **Fiction**, or use your own settings. Word keeps the choice in the file.
+- **Your rules:** flag or replace words, match capitals, use wildcards and catch near misspellings. Import and export them as a file.
+- **Serial comma:** follow the document, always or never.
+- **Numbers:** choose whether numbers above ten should be figures.
+
+### Extras
+
+- Add a table of the abbreviations your document spells out.
+- Grammar checking runs on your device, and your text is not sent anywhere.
+
 ## Try the panel without Word
 
     pnpm install
